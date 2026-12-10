@@ -57,7 +57,7 @@ class AdminBusBookingController
         $price = (float) AppSetting::get('zayed_bus_price', 350);
         $filters = $this->validatedFilters($request);
         $deleted = ($filters['tab'] ?? 'active') === 'deleted';
-        $bookings = $this->filteredBookings($filters)->with('payment')->latest()->paginate(25)->withQueryString();
+        $bookings = $this->filteredBookings($filters)->with('payment')->latest()->orderByDesc('id')->paginate(25)->withQueryString();
         $paidCount = BusBooking::query()->where('payment_status', 'paid')->count();
         $deletedCount = BusBooking::onlyTrashed()->count();
         $totalAmount = BusBooking::query()->sum('amount');
@@ -70,7 +70,7 @@ class AdminBusBookingController
     public function export(Request $request)
     {
         $filters = $this->validatedFilters($request);
-        $bookings = $this->filteredBookings($filters)->latest()->cursor();
+        $bookings = $this->filteredBookings($filters)->latest()->orderByDesc('id')->cursor();
         $filename = ($filters['tab'] ?? 'active') === 'deleted'
             ? 'deleted-bus-bookings.csv'
             : 'bus-bookings.csv';

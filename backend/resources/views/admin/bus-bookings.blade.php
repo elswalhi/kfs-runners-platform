@@ -25,11 +25,11 @@
 <div class="stitch-hero">
     <div class="stitch-hero-info">
         <h1 class="stitch-hero-title">{{ __('Zayed bus bookings') }}</h1>
-        <p class="stitch-hero-desc">{{ __('Paid seats') }}: {{ $paidCount }}</p>
     </div>
     <a class="stitch-btn stitch-btn-secondary" href="{{ route('bus.create') }}" target="_blank" rel="noopener noreferrer">{{ __('Open booking page') }} ↗</a>
 </div>
 <div class="stitch-kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:24px">
+    <div class="stitch-kpi-card"><div class="stitch-kpi-title">{{ __('Paid seats') }}</div><div class="stitch-kpi-value">{{ $paidCount }}</div></div>
     <div class="stitch-kpi-card"><div class="stitch-kpi-title">{{ __('Total booking value') }}</div><div class="stitch-kpi-value">EGP {{ number_format($totalAmount, 2) }}</div></div>
     <div class="stitch-kpi-card"><div class="stitch-kpi-title">{{ __('Confirmed payments') }}</div><div class="stitch-kpi-value">EGP {{ number_format($paidAmount, 2) }}</div></div>
     <div class="stitch-kpi-card"><div class="stitch-kpi-title">{{ __('Awaiting payment review') }}</div><div class="stitch-kpi-value">EGP {{ number_format($pendingAmount, 2) }}</div></div>
@@ -81,10 +81,11 @@
     </form>
     <div class="stitch-table-scroll">
         <table class="stitch-table">
-            <thead><tr><th>{{ __('Booking reference') }}</th><th>{{ __('Full name') }}</th><th>{{ __('Email address') }}</th><th>{{ __('Phone number') }}</th><th>{{ __('Amount') }}</th><th>{{ __('Payment status') }}</th><th>{{ __('Date') }}</th><th>{{ __('Transfer receipt image') }}</th><th>{{ __('Action') }}</th></tr></thead>
+            <thead><tr><th>{{ __('No.') }}</th><th>{{ __('Booking reference') }}</th><th>{{ __('Full name') }}</th><th>{{ __('Email address') }}</th><th>{{ __('Phone number') }}</th><th>{{ __('Amount') }}</th><th>{{ __('Payment status') }}</th><th>{{ __('Date') }}</th><th>{{ __('Transfer receipt image') }}</th><th>{{ __('Action') }}</th></tr></thead>
             <tbody>
                 @forelse ($bookings as $booking)
                     <tr>
+                        <td>{{ $bookings->firstItem() + $loop->index }}</td>
                         <td><a href="{{ route('admin.bus.show', $booking->id) }}"><bdi>{{ $booking->booking_number }}</bdi></a></td><td>{{ $booking->name }}</td><td>{{ $booking->email ?: '—' }}</td><td><bdi>{{ $booking->phone ?: '—' }}</bdi></td><td>EGP {{ number_format($booking->amount, 2) }}</td><td>{{ __(ucfirst($booking->payment_status)) }}<br><small>{{ match ($booking->payment?->provider) { 'wallet' => __('Wallet transfer'), 'manual' => __('Manual booking'), default => __('EasyKash') } }}</small></td><td>{{ $booking->created_at->format('d M Y, H:i') }}</td>
                         <td>
                             @if ($booking->receipt_path)
@@ -110,7 +111,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="9">{{ __('No bus bookings found.') }}</td></tr>
+                    <tr><td colspan="10">{{ __('No bus bookings found.') }}</td></tr>
                 @endforelse
             </tbody>
         </table>

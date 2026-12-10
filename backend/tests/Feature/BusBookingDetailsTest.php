@@ -13,6 +13,20 @@ class BusBookingDetailsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_paid_count_and_row_numbers_cover_active_bookings_across_pages(): void
+    {
+        for ($i = 1; $i <= 26; $i++) {
+            BusBooking::create(['reference' => 'number-'.$i, 'name' => 'Runner '.$i, 'phone' => '01234567890', 'amount' => 300, 'payment_status' => $i <= 3 ? 'paid' : 'pending']);
+        }
+        BusBooking::where('reference', 'number-1')->firstOrFail()->delete();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('admin.bus.index'))
+            ->assertOk()->assertViewHas('paidCount', 2)->assertSee('<td>1</td>', false);
+        BusBooking::create(['reference' => 'extra', 'name' => 'Extra runner', 'phone' => '01234567890', 'amount' => 300, 'payment_status' => 'pending']);
+        $this->get(route('admin.bus.index', ['page' => 2]))->assertOk()->assertSee('<td>26</td>', false);
+        $this->get(route('admin.bus.index', ['status' => 'paid']))->assertOk()->assertSee('<td>1</td>', false)->assertSee('<td>2</td>', false);
+    }
+
     public function test_admin_can_create_and_confirm_a_manual_booking_with_only_a_name(): void
     {
         $this->post(route('admin.bus.store'), ['name' => 'Manual Runner'])->assertRedirect();
