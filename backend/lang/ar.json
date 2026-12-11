@@ -787,5 +787,10 @@
     "Move this order to deleted?": "نقل هذا الطلب للمحذوفات؟",
     "No store orders found.": "لا توجد طلبات متجر.",
     "All sizes": "كل المقاسات",
-    "No.": "م"
+    "No.": "م",
+    "Available seats": "الأماكن المتاحة",
+    "Bus booking is full. Registration is closed.": "اكتمل عدد الباص وتم غلق الحجز.",
+    "The bus is full. If you already transferred, contact the team about your payment.": "اكتمل عدد الباص. لو كنت حولت بالفعل، تواصل مع الفريق بخصوص المبلغ.",
+    "The bus has reached 31 bookings. Adding another booking will exceed capacity.": "وصل عدد الحجوزات إلى ٣١. إضافة حجز آخر هتتجاوز سعة الباص.",
+    "The bus has reached 31 bookings. Add this booking anyway?": "وصل عدد الحجوزات إلى ٣١. تضيف الحجز رغم تجاوز السعة؟"
 }

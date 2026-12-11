@@ -46,9 +46,11 @@
 <details class="stitch-table-panel" style="padding:24px;margin-bottom:24px" @if($errors->manualBooking->any()) open @endif>
     <summary class="stitch-panel-title" style="cursor:pointer">+ {{ __('Add bus booking manually') }}</summary>
     <p class="stitch-panel-subtitle">{{ __('Only the name is required. New bookings default to pending and the current ticket price.') }}</p>
+    @if ($busAtCapacity)<p role="alert" style="color:#a45510;font-weight:700">{{ __('The bus has reached 31 bookings. Adding another booking will exceed capacity.') }}</p>@endif
     @if($errors->manualBooking->any())<div role="alert">@foreach($errors->manualBooking->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
-    <form method="POST" action="{{ route('admin.bus.store') }}" class="bus-filters" style="padding:16px 0 0">
+    <form method="POST" action="{{ route('admin.bus.store') }}" class="bus-filters" style="padding:16px 0 0" @if ($busAtCapacity) onsubmit="return confirm(@js(__('The bus has reached 31 bookings. Add this booking anyway?')))" @endif>
         @csrf
+        @if ($busAtCapacity)<input type="hidden" name="override_capacity" value="1">@endif
         <label>{{ __('Full name') }} *<input class="stitch-input" name="name" maxlength="150" value="{{ old('name') }}" required></label>
         <label>{{ __('Phone number') }}<input class="stitch-input" name="phone" maxlength="32" value="{{ old('phone') }}"></label>
         <label>{{ __('Email address') }}<input class="stitch-input" type="email" name="email" maxlength="190" value="{{ old('email') }}"></label>

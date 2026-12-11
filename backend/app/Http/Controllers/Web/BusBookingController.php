@@ -6,6 +6,7 @@ use App\Models\AppSetting;
 use App\Models\BusBooking;
 use App\Models\Payment;
 use App\Mail\BusWalletBookingNotification;
+use App\Services\BusCapacity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -16,15 +17,16 @@ use Throwable;
 
 class BusBookingController
 {
-    public function create()
+    public function create(BusCapacity $capacity)
     {
         $price = (float) AppSetting::get('zayed_bus_price', 350);
 
-        return response()->view('site.bus-booking', compact('price'))
+        $remainingSeats = $capacity->remaining();
+        return response()->view('site.bus-booking', compact('price', 'remainingSeats'))
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function store(Request $request)
+    public function store(Request $request, BusCapacity $capacity)
     {
         if (is_string($request->input('phone'))) {
             $request->merge(['phone' => preg_replace('/[\s().-]+/', '', $request->input('phone'))]);
@@ -50,7 +52,8 @@ class BusBookingController
         }
 
         try {
-            $booking = DB::transaction(function () use ($data, $price, $receiptPath) {
+            $booking = DB::transaction(function () use ($data, $price, $receiptPath, $capacity) {
+                $capacity->lockAndEnsureSpace();
                 $booking = BusBooking::create([
                     ...$data,
                     'name' => trim($data['name']),

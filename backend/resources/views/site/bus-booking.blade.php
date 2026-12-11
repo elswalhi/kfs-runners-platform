@@ -9,12 +9,14 @@
         <section class="runner-card" style="max-width:620px;margin:auto">
             <p class="runner-event-context">{{ __('KFS Runners') }}</p>
             <h1 class="runner-title">{{ __('Zayed Charity Race Bus') }}</h1>
-            <p class="runner-description">{{ __('Transfer the seat price to the wallet number below, then enter your name and the number you transferred from.') }}</p>
             <p class="runner-description"><strong>{{ __('Price per seat') }}: {{ number_format($price, 2) }} EGP</strong></p>
-            <p class="runner-description"><strong>{{ __('Wallet number') }}: <bdi dir="ltr">01202455545</bdi></strong></p>
             @if ($errors->any())
                 <div class="runner-error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
             @endif
+            @if ($remainingSeats > 0)
+            <p class="runner-description"><strong>{{ __('Available seats') }}: {{ $remainingSeats }}</strong></p>
+            <p class="runner-description">{{ __('Transfer the seat price to the wallet number below, then enter your name and the number you transferred from.') }}</p>
+            <p class="runner-description"><strong>{{ __('Wallet number') }}: <bdi dir="ltr">01202455545</bdi></strong></p>
             <form class="runner-form" method="POST" action="{{ route('bus.store') }}" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="displayed_price" value="{{ number_format($price, 2, '.', '') }}">
@@ -34,6 +36,9 @@
                 </div>
                 <button class="runner-button" type="submit">{{ __('I have transferred — submit booking') }}</button>
             </form>
+            @else
+                <div class="runner-error" role="status">{{ __('Bus booking is full. Registration is closed.') }}</div>
+            @endif
         </section>
     </div>
 </main>

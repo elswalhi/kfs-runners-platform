@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Models\AppSetting;
 use App\Models\BusBooking;
 use App\Models\Payment;
+use App\Services\BusCapacity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use Illuminate\Validation\Rule;
 
 class AdminBusBookingController
 {
-    public function store(Request $request)
+    public function store(Request $request, BusCapacity $capacity)
     {
         $data = $request->validateWithBag('manualBooking', [
             'name' => ['required', 'string', 'max:150', 'regex:/\p{L}/u'],
@@ -22,8 +23,13 @@ class AdminBusBookingController
             'email' => ['nullable', 'email', 'max:190'],
             'amount' => ['nullable', 'numeric', 'min:0', 'max:1000000', 'decimal:0,2'],
             'status' => ['nullable', Rule::in(['paid', 'pending'])],
+            'override_capacity' => ['nullable', 'in:1'],
         ]);
-        DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($data, $capacity) {
+            $capacity->lock();
+            if ($capacity->remaining() === 0 && empty($data['override_capacity'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['capacity' => __('The bus has reached 31 bookings. Add this booking anyway?')])->errorBag('manualBooking');
+            }
             $amount = $data['amount'] ?? AppSetting::get('zayed_bus_price', 350);
             $status = $data['status'] ?? 'pending';
             $booking = BusBooking::create([
@@ -63,8 +69,9 @@ class AdminBusBookingController
         $totalAmount = BusBooking::query()->sum('amount');
         $paidAmount = BusBooking::query()->where('payment_status', 'paid')->sum('amount');
         $pendingAmount = BusBooking::query()->where('payment_status', 'pending')->sum('amount');
+        $busAtCapacity = BusBooking::count() >= BusCapacity::LIMIT;
 
-        return view('admin.bus-bookings', compact('price', 'bookings', 'paidCount', 'deletedCount', 'deleted', 'totalAmount', 'paidAmount', 'pendingAmount'));
+        return view('admin.bus-bookings', compact('price', 'bookings', 'paidCount', 'deletedCount', 'deleted', 'totalAmount', 'paidAmount', 'pendingAmount', 'busAtCapacity'));
     }
 
     public function export(Request $request)
@@ -165,9 +172,12 @@ class AdminBusBookingController
         return back()->with('success', __('Bus payment status updated.'));
     }
 
-    public function restore(int $booking)
+    public function restore(int $booking, BusCapacity $capacity)
     {
-        BusBooking::onlyTrashed()->findOrFail($booking)->restore();
+        DB::transaction(function () use ($booking, $capacity) {
+            $capacity->lockAndEnsureSpace();
+            BusBooking::onlyTrashed()->findOrFail($booking)->restore();
+        });
 
         return back()->with('success', __('Bus booking restored.'));
     }
