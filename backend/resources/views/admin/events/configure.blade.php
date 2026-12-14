@@ -28,7 +28,17 @@
 </div>
 <div class="event-config-heading-actions" style="margin-bottom: 20px; flex-wrap: wrap">
     <a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.registrations', ['event_id' => $event->id]) }}">{{ __('Participants') }}</a>
+    <a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.race-day', ['event_id' => $event->id]) }}">{{ __('Race day') }}</a>
     @if($event->invitation_required)<a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.events.invitations.index', $event) }}">{{ __('Manage invitations') }}</a>@endif
+</div>
+<div class="event-admin-workspace" style="margin-bottom:20px">
+    <section class="event-admin-panel"><h2>{{ __('Registrations over the last 7 days') }}</h2>
+        @php($maxEventTrend = max(1, $eventTrend->max('count')))
+        @foreach($eventTrend as $day)<div style="display:flex;align-items:center;gap:10px;margin:8px 0"><small style="min-width:52px">{{ $day['date'] }}</small><span style="background:#edf4f0;border-radius:8px;flex:1;height:8px"><span style="display:block;background:#08735a;border-radius:8px;height:8px;width:{{ (int) round($day['count'] / $maxEventTrend * 100) }}%"></span></span><strong>{{ $day['count'] }}</strong></div>@endforeach
+    </section>
+    <section class="event-admin-panel"><h2>{{ __('Recent participants') }}</h2>
+        @forelse($recentRegistrations as $runner)<div style="display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #e6efeb"><span>{{ $runner->first_name }} {{ $runner->last_name }} <small>{{ $runner->race?->distance_label }}</small></span><a href="{{ route('admin.registrations.show', $runner) }}">{{ __('Details') }} →</a></div>@empty<p>{{ __('No registrations yet.') }}</p>@endforelse
+    </section>
 </div>
 
 <div class="event-config-layout">

@@ -10,8 +10,8 @@ class AdminWebAuthController
 {
     public function showLogin()
     {
-        if (auth()->check() && auth()->user()->role === 'admin') {
-            return redirect()->route('admin.dashboard');
+        if (auth()->check() && in_array(auth()->user()->role, ['admin', 'volunteer'], true)) {
+            return redirect()->route(auth()->user()->role === 'admin' ? 'admin.dashboard' : 'admin.race-day');
         }
 
         return view('admin.login');
@@ -24,14 +24,14 @@ class AdminWebAuthController
             'password' => ['required', 'string', 'max:255'],
         ]);
 
-        if (! Auth::attempt($credentials) || $request->user()?->role !== 'admin') {
+        if (! Auth::attempt($credentials) || ! in_array($request->user()?->role, ['admin', 'volunteer'], true)) {
             Auth::logout();
             throw ValidationException::withMessages(['email' => ['The supplied administrator credentials are invalid.']]);
         }
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('admin.dashboard'));
+        return $request->user()->role === 'volunteer' ? redirect()->route('admin.race-day') : redirect()->intended(route('admin.dashboard'));
     }
 
     public function logout(Request $request)

@@ -103,6 +103,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/registrations', [AdminWebController::class, 'registrations'])->name('registrations');
         Route::post('/registrations/send-qr-reminders', [AdminWebController::class, 'sendQrRemindersToPaidRunners'])->middleware('throttle:1,10')->name('registrations.send-qr-reminders');
         Route::get('/registrations/export', [AdminWebController::class, 'exportRegistrations'])->name('registrations.export');
+        Route::get('/race-day', [AdminWebController::class, 'raceDay'])->name('race-day');
+        Route::post('/race-day', [AdminWebController::class, 'raceDay'])->name('race-day.search');
+        Route::get('/staff', [AdminWebController::class, 'staff'])->name('staff.index');
+        Route::post('/staff', [AdminWebController::class, 'storeStaff'])->name('staff.store');
+        Route::put('/staff/{user}', [AdminWebController::class, 'updateStaff'])->name('staff.update');
         Route::get('/registrations/{registration}', [AdminWebController::class, 'registration'])->name('registrations.show');
         Route::post('/registrations/{registration}/send-qr', [AdminWebController::class, 'sendRegistrationQr'])->middleware('throttle:5,1')->name('registrations.send-qr');
         Route::patch('/registrations/{registration}', [AdminWebController::class, 'updateRegistration'])->name('registrations.update');

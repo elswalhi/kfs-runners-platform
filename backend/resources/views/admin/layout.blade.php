@@ -65,7 +65,7 @@
 <div class="stitch-app">
     <!-- Stitch Sidebar -->
     <aside class="stitch-sidebar" id="stitch-sidebar">
-        <a href="{{ route('admin.dashboard') }}" class="stitch-brand">
+        <a href="{{ auth()->user()->role === 'volunteer' ? route('admin.race-day') : route('admin.dashboard') }}" class="stitch-brand">
             <span class="stitch-brand-mark">
                 <img class="stitch-brand-logo-image" src="{{ asset('images/kfs-runners-logo.png') }}" alt="KFS Runners">
                 <span class="stitch-brand-badge">{{ __('RACE CONTROL') }}</span>
@@ -73,11 +73,15 @@
         </a>
 
         <nav class="stitch-nav-group" aria-label="{{ __('Navigation') }}">
+            @if(auth()->user()->role === 'volunteer')
+            <a class="stitch-nav-item active" href="{{ route('admin.race-day') }}">🏁 <span>{{ __('Race day') }}</span></a>
+            @else
             <a class="stitch-nav-item {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">⌂ <span>{{ __('Dashboard') }}</span></a>
             <details class="admin-nav-section" @if(request()->routeIs('admin.events*', 'admin.registrations*', 'admin.pricing*', 'admin.races*', 'admin.age-groups*', 'admin.promo-codes*', 'admin.team-import*')) open @endif>
                 <summary>🏃 {{ __('Events') }}</summary>
                 <a class="stitch-nav-item" href="{{ route('admin.events.index') }}">{{ __('All events') }}</a>
                 <a class="stitch-nav-item" href="{{ route('admin.registrations') }}">{{ __('Participants') }}</a>
+                <a class="stitch-nav-item" href="{{ route('admin.race-day') }}">{{ __('Race day') }}</a>
                 <a class="stitch-nav-item" href="{{ route('admin.pricing') }}">{{ __('Race & Pricing') }}</a>
                 <a class="stitch-nav-item" href="{{ route('admin.races') }}">{{ __('Race Categories') }}</a>
                 <a class="stitch-nav-item" href="{{ route('admin.age-groups') }}">{{ __('Age Groups') }}</a>
@@ -90,7 +94,8 @@
             <details class="admin-nav-section" @if(request()->routeIs('admin.bus.*')) open @endif><summary>🚌 {{ __('Transportation') }}</summary><a class="stitch-nav-item" href="{{ route('admin.bus.index') }}">{{ __('Zayed bus bookings') }}</a></details>
             <details class="admin-nav-section" @if(request()->routeIs('admin.payments')) open @endif><summary>💳 {{ __('Finance') }}</summary><a class="stitch-nav-item" href="{{ route('admin.payments') }}">{{ __('Race payments') }}</a><a class="stitch-nav-item" href="{{ route('admin.shop.sales') }}">{{ __('Store sales') }}</a></details>
             <details class="admin-nav-section" @if(request()->routeIs('admin.site-media*', 'admin.localization*')) open @endif><summary>🌐 {{ __('Website') }}</summary><a class="stitch-nav-item" href="{{ route('admin.site-media') }}">{{ __('Website Images') }}</a><a class="stitch-nav-item" href="{{ route('admin.localization') }}">{{ __('Localization') }}</a></details>
-            <details class="admin-nav-section" @if(request()->routeIs('admin.event-settings*', 'admin.qr-settings*')) open @endif><summary>⚙ {{ __('Settings') }}</summary><a class="stitch-nav-item" href="{{ route('admin.event-settings') }}">{{ __('Race Date & Countdown') }}</a><a class="stitch-nav-item" href="{{ route('admin.qr-settings') }}">{{ __('Runner QR Settings') }}</a></details>
+            <details class="admin-nav-section" @if(request()->routeIs('admin.event-settings*', 'admin.qr-settings*', 'admin.staff*')) open @endif><summary>⚙ {{ __('Settings') }}</summary><a class="stitch-nav-item" href="{{ route('admin.staff.index') }}">{{ __('Race day staff') }}</a><a class="stitch-nav-item" href="{{ route('admin.event-settings') }}">{{ __('Race Date & Countdown') }}</a><a class="stitch-nav-item" href="{{ route('admin.qr-settings') }}">{{ __('Runner QR Settings') }}</a></details>
+            @endif
         </nav>
         <style>.admin-nav-section summary{cursor:pointer;list-style:none;padding:13px 14px;font-weight:700;color:#214a40}.admin-nav-section summary::after{content:'⌄';float:right}.admin-nav-section .stitch-nav-item{padding-inline-start:34px;font-size:13px}.admin-nav-section[open] summary{color:#005546}.event-browser-card[hidden]{display:none}</style>
 
@@ -101,7 +106,7 @@
                 </div>
                 <div class="stitch-user-meta">
                     <span class="stitch-user-name">{{ auth()->user()->name }}</span>
-                    <span class="stitch-user-role">{{ __('Race Administrator') }}</span>
+                    <span class="stitch-user-role">{{ auth()->user()->role === 'volunteer' ? __('Race day staff') : __('Race Administrator') }}</span>
                 </div>
                 <form method="POST" action="{{ route('admin.logout') }}" style="margin: 0;">
                     @csrf

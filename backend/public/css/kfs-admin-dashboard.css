@@ -659,6 +659,7 @@
 .kfs-table-scroll {
     max-width: 100%;
     overflow: auto;
+    contain: paint;
     border-top: 1px solid var(--dash-line);
     scrollbar-color: #b5c8bf #f2f6f4;
     scrollbar-width: thin;

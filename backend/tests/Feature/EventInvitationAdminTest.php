@@ -13,6 +13,69 @@ class EventInvitationAdminTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_volunteer_can_sign_in_but_regular_user_cannot_use_staff_login(): void
+    {
+        $staff = User::factory()->create(['role' => 'volunteer', 'password' => 'TestingPass123!']);
+        $this->post(route('admin.login.store'), ['email' => $staff->email, 'password' => 'TestingPass123!'])->assertRedirect(route('admin.race-day'));
+        $this->assertAuthenticatedAs($staff);
+        $this->post(route('admin.logout'))->assertRedirect();
+        $user = User::factory()->create(['role' => 'user', 'password' => 'TestingPass123!']);
+        $this->post(route('admin.login.store'), ['email' => $user->email, 'password' => 'TestingPass123!'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_volunteer_is_limited_to_assigned_events_and_cannot_access_admin(): void
+    {
+        $first = Event::create(['title' => 'Assigned Event', 'slug' => 'assigned-event', 'event_year' => 2026]);
+        $second = Event::create(['title' => 'Other Event', 'slug' => 'other-event', 'event_year' => 2026]);
+        $staff = User::factory()->create(['role' => 'volunteer']);
+        $staff->raceDayEvents()->attach($first);
+        $race = $second->races()->create(['name' => 'Test', 'slug' => 'test', 'distance_label' => '5 KM', 'category_type' => 'individual', 'is_active' => true]);
+        $runner = \App\Models\Registration::create(['race_id' => $race->id, 'registration_code' => 'KFS-STAFF', 'bib_number' => 123, 'first_name' => 'Runner', 'last_name' => 'Test', 'email' => 'runner@example.com', 'phone' => '01012345678', 'birth_date' => '1995-01-01', 'gender' => 'male', 'kit_type' => 'basic', 'payment_status' => 'paid', 'amount' => 10, 'currency' => 'EGP']);
+        $this->actingAs($staff)->get(route('admin.race-day'))->assertOk()->assertSee('Assigned Event')->assertDontSee('Other Event');
+        $this->post(route('admin.race-day.search'), ['event_id' => $second->id, 'code' => '123'])->assertForbidden();
+        $this->post(route('admin.registrations.kit-pickup', $runner))->assertForbidden();
+        $this->get(route('admin.registrations'))->assertForbidden();
+        $this->get(route('admin.staff.index'))->assertForbidden();
+        $this->assertNull($runner->fresh()->kit_collected_at);
+        $staff->raceDayEvents()->attach($second);
+        $this->post(route('admin.registrations.kit-pickup', $runner))->assertSessionHasNoErrors();
+        $this->assertNotNull($runner->fresh()->kit_collected_at);
+    }
+
+    public function test_admin_can_create_volunteer_and_revoke_event_access(): void
+    {
+        $event = Event::create(['title' => 'Staff Event', 'slug' => 'staff-event', 'event_year' => 2026]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.staff.store'), ['name' => 'Volunteer', 'email' => 'volunteer@example.com', 'password' => 'VeryStrongPass123!', 'events' => [$event->id]])->assertSessionHasNoErrors();
+        $volunteer = User::where('email', 'volunteer@example.com')->firstOrFail();
+        $this->assertSame('volunteer', $volunteer->role);
+        $this->assertTrue($volunteer->raceDayEvents()->whereKey($event->id)->exists());
+        $this->put(route('admin.staff.update', $volunteer), [])->assertSessionHasNoErrors();
+        $this->assertFalse($volunteer->raceDayEvents()->exists());
+    }
+
+    public function test_dashboard_shows_real_business_totals_and_pending_receipts(): void
+    {
+        \App\Models\BusBooking::create(['reference' => 'BUS-PAID', 'name' => 'Paid rider', 'phone' => '01000000000', 'amount' => 350, 'payment_status' => 'paid']);
+        \App\Models\BusBooking::create(['reference' => 'BUS-WAIT', 'name' => 'Waiting rider', 'phone' => '01000000000', 'amount' => 350, 'payment_status' => 'pending', 'receipt_path' => 'receipt.jpg']);
+        \App\Models\ShopOrder::create(['reference' => 'SHOP-PAID', 'name' => 'Buyer', 'phone' => '', 'email' => '', 'total' => 200, 'payment_method' => 'wallet', 'payment_status' => 'paid']);
+        \App\Models\ShopOrder::create(['reference' => 'SHOP-WAIT', 'name' => 'Buyer', 'phone' => '', 'email' => '', 'total' => 200, 'payment_method' => 'wallet', 'payment_status' => 'pending']);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.dashboard'))->assertOk()->assertSee('350.00')->assertSee('200.00')->assertSee('store transfers')->assertSee('bus receipts');
+    }
+
+    public function test_race_day_search_is_event_scoped_and_supports_qr_reference(): void
+    {
+        $first = Event::create(['title' => 'First Event', 'slug' => 'first-event', 'event_year' => 2026]);
+        $second = Event::create(['title' => 'Second Event', 'slug' => 'second-event', 'event_year' => 2026]);
+        foreach ([$first, $second] as $i => $event) {
+            $race = $event->races()->create(['name' => 'Test', 'slug' => 'test', 'distance_label' => '5 KM', 'category_type' => 'individual', 'is_active' => true]);
+            \App\Models\Registration::create(['race_id' => $race->id, 'registration_code' => 'KFS-SEARCH-'.$i, 'bib_number' => 123, 'first_name' => $i ? 'SecondRunner' : 'FirstRunner', 'last_name' => 'Test', 'email' => "runner{$i}@example.com", 'phone' => '01012345678', 'birth_date' => '1995-01-01', 'gender' => 'male', 'kit_type' => 'basic', 'payment_status' => 'paid', 'amount' => 10, 'currency' => 'EGP']);
+        }
+        $this->post(route('admin.race-day.search'), ['event_id' => $first->id, 'code' => '123'])->assertRedirect();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.race-day.search'), ['event_id' => $first->id, 'code' => "RACE NUMBER: 123\nREGISTRATION REF: KFS-SEARCH-0"])->assertOk()->assertSee('FirstRunner')->assertDontSee('SecondRunner');
+        $this->post(route('admin.race-day.search'), ['event_id' => $second->id, 'code' => '123'])->assertOk()->assertSee('SecondRunner')->assertDontSee('FirstRunner');
+    }
+
     public function test_kit_pickup_requires_a_paid_registration_and_is_recorded_once(): void
     {
         $event = Event::create(['title' => 'Race', 'slug' => 'race', 'event_year' => 2026]);

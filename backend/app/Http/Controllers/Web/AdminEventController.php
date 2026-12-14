@@ -54,6 +54,11 @@ class AdminEventController
             'revenue' => $event->registrations()->where('payment_status', 'paid')->sum('amount'),
         ];
         $eventOptions = Event::query()->orderByDesc('is_current')->orderByDesc('starts_at')->orderBy('title')->get(['id', 'title', 'title_ar']);
+        $recentRegistrations = $event->registrations()->with('race')->latest('registrations.created_at')->limit(5)->get();
+        $eventTrend = collect(range(6, 0))->map(function ($daysAgo) use ($event) {
+            $date = now()->subDays($daysAgo);
+            return ['date' => $date->format('d M'), 'count' => $event->registrations()->whereDate('registrations.created_at', $date->toDateString())->count()];
+        });
         $qrFields = QrCodeService::runnerFields();
         $selectedQrFields = $event->qr_fields ?? AppSetting::get('runner_qr_fields', QrCodeService::defaultRunnerFields());
         if (! is_array($selectedQrFields)) {
@@ -61,7 +66,7 @@ class AdminEventController
         }
         $selectedQrFields = array_values(array_intersect(array_keys($qrFields), $selectedQrFields));
 
-        return view('admin.events.configure', compact('event', 'qrFields', 'selectedQrFields', 'registrationStats', 'eventOptions'));
+        return view('admin.events.configure', compact('event', 'qrFields', 'selectedQrFields', 'registrationStats', 'eventOptions', 'recentRegistrations', 'eventTrend'));
     }
 
     public function updateSettings(Request $request, Event $event)

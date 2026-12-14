@@ -12,7 +12,10 @@ use App\Models\PromoCode;
 use App\Models\Race;
 use App\Models\RaceKitPrice;
 use App\Models\Registration;
+use App\Models\BusBooking;
+use App\Models\ShopOrder;
 use App\Models\Team;
+use App\Models\User;
 use App\Services\EasyKashCashApi;
 use App\Services\QrCodeService;
 use App\Support\SiteMedia;
@@ -47,6 +50,10 @@ class AdminWebController
 
         $defaultEvent = Event::query()->where('is_default', true)->first();
         $activeEvents = Event::query()->where('is_current', true)->withCount('registrations')->orderBy('starts_at')->get();
+        $storeRevenue = ShopOrder::query()->where('payment_status', 'paid')->sum('total');
+        $busRevenue = BusBooking::query()->where('payment_status', 'paid')->sum('amount');
+        $pendingStore = ShopOrder::query()->where('payment_method', 'wallet')->where('payment_status', 'pending')->where('status', '!=', 'cancelled')->count();
+        $pendingBus = BusBooking::query()->where('payment_status', 'pending')->whereNotNull('receipt_path')->count();
         $raceDate = $defaultEvent?->starts_at?->format('Y-m-d') ?? AppSetting::get('race_date', '2026-11-20');
         $ageDate = Carbon::parse($raceDate);
         $recent->each(function (Registration $registration) use ($ageGroups, $ageDate) {
@@ -57,7 +64,7 @@ class AdminWebController
         $raceTime = $defaultEvent?->starts_at?->format('H:i') ?? AppSetting::get('race_time', '07:00');
         $countdownEnabled = $defaultEvent?->countdown_enabled ?? (bool) AppSetting::get('countdown_enabled', true);
 
-        return view('admin.dashboard', compact('total', 'paid', 'pending', 'failed', 'revenue', 'recent', 'raceBreakdown', 'trend', 'raceDate', 'raceTime', 'countdownEnabled', 'teamCount', 'paymentCount', 'activeEvents', 'defaultEvent'));
+        return view('admin.dashboard', compact('total', 'paid', 'pending', 'failed', 'revenue', 'recent', 'raceBreakdown', 'trend', 'raceDate', 'raceTime', 'countdownEnabled', 'teamCount', 'paymentCount', 'activeEvents', 'defaultEvent', 'storeRevenue', 'busRevenue', 'pendingStore', 'pendingBus'));
     }
 
     public function registrations(Request $request)
@@ -301,8 +308,51 @@ class AdminWebController
         return true;
     }
 
+    public function staff()
+    {
+        return view('admin.staff', ['staff' => User::query()->where('role', 'volunteer')->with('raceDayEvents')->orderBy('name')->get(), 'events' => Event::query()->orderByDesc('starts_at')->get()]);
+    }
+
+    public function storeStaff(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:150'], 'email' => ['required', 'email', 'max:190', 'unique:users,email'], 'password' => ['required', 'string', 'min:12', 'max:255'], 'events' => ['required', 'array', 'min:1'], 'events.*' => ['integer', 'distinct', 'exists:events,id']]);
+        DB::transaction(function () use ($data) {
+            $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password'], 'role' => 'volunteer']);
+            $user->raceDayEvents()->sync($data['events']);
+        });
+        return back()->with('success', __('Race day staff account created.'));
+    }
+
+    public function updateStaff(Request $request, User $user)
+    {
+        abort_unless($user->role === 'volunteer', 404);
+        $data = $request->validate(['events' => ['nullable', 'array'], 'events.*' => ['integer', 'distinct', 'exists:events,id']]);
+        $user->raceDayEvents()->sync($data['events'] ?? []);
+        return back()->with('success', __('Staff event access updated.'));
+    }
+
+    public function raceDay(Request $request)
+    {
+        $data = $request->validate(['event_id' => ['nullable', 'integer', 'exists:events,id'], 'code' => ['nullable', 'string', 'max:4000']]);
+        $events = Event::query()->when($request->user()->role === 'volunteer', fn ($query) => $query->whereIn('id', $request->user()->raceDayEvents()->select('events.id')))->orderByDesc('is_current')->orderByDesc('starts_at')->get();
+        if (! empty($data['event_id']) && $request->user()->role === 'volunteer') abort_unless($events->contains('id', (int) $data['event_id']), 403);
+        $results = collect();
+        $code = trim($data['code'] ?? '');
+        if ($code !== '' && ! empty($data['event_id'])) {
+            $reference = preg_match('/(?:^|\n)REGISTRATION REF:\s*([^\r\n]+)/i', $code, $match) ? trim($match[1]) : null;
+            $bib = preg_match('/(?:^|\n)RACE NUMBER:\s*(\d+)/i', $code, $match) ? $match[1] : null;
+            $query = Registration::query()->with(['race.event', 'kitCollectedBy'])->whereHas('race', fn ($race) => $race->where('event_id', $data['event_id']));
+            if ($reference) $query->where('registration_code', $reference);
+            elseif ($bib) $query->where('bib_number', $bib);
+            else $query->where(fn ($q) => $q->where('registration_code', $code)->when(ctype_digit($code), fn ($q) => $q->orWhere('bib_number', $code)));
+            $results = $query->limit(20)->get();
+        }
+        return view('admin.race-day', compact('events', 'results', 'code'));
+    }
+
     public function confirmKitPickup(Request $request, Registration $registration)
     {
+        if ($request->user()->role === 'volunteer') abort_unless($request->user()->raceDayEvents()->whereKey($registration->race?->event_id)->exists(), 403);
         $updated = Registration::query()->whereKey($registration->id)->where('payment_status', 'paid')->whereNotNull('bib_number')->whereNull('kit_collected_at')->update(['kit_collected_at' => now(), 'kit_collected_by' => $request->user()->id]);
         if (! $updated) {
             return back()->withErrors(__('Kit pickup was already recorded or the registration is not eligible.'));

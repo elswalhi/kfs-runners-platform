@@ -34,6 +34,12 @@
         </div>
     </header>
 
+    <section class="kfs-dashboard-kpis" aria-label="{{ __('Business summary') }}">
+        <article class="kfs-kpi-card"><span>{{ __('Race revenue') }}</span><strong class="kfs-kpi-value">EGP {{ number_format($revenue, 2) }}</strong></article>
+        <article class="kfs-kpi-card"><span>{{ __('Store sales') }}</span><strong class="kfs-kpi-value">EGP {{ number_format($storeRevenue, 2) }}</strong><a href="{{ route('admin.shop.sales') }}">{{ __('View sales') }} →</a></article>
+        <article class="kfs-kpi-card"><span>{{ __('Bus bookings') }}</span><strong class="kfs-kpi-value">EGP {{ number_format($busRevenue, 2) }}</strong><a href="{{ route('admin.bus.index') }}">{{ __('View bookings') }} →</a></article>
+        <article class="kfs-kpi-card"><span>{{ __('Needs attention') }}</span><a href="{{ route('admin.shop.orders', ['status' => 'pending']) }}">{{ $pendingStore }} {{ __('store transfers') }} →</a><a href="{{ route('admin.bus.index', ['status' => 'pending']) }}">{{ $pendingBus }} {{ __('bus receipts') }} →</a></article>
+    </section>
     <section class="kfs-race-control" aria-labelledby="kfs-race-control-title">
         <div class="kfs-race-control-summary">
             <div class="kfs-race-control-icon" aria-hidden="true">
