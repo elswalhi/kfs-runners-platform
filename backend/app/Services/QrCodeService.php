@@ -72,6 +72,7 @@ class QrCodeService
 
         $lines = collect(self::DEFAULT_RUNNER_FIELDS)
             ->filter(fn (string $key) => in_array($key, $selectedFields, true))
+            ->reject(fn (string $key) => $key === 'tshirt_size' && ! $isFullKit)
             ->map(fn (string $key) => $values[$key])
             ->values();
 

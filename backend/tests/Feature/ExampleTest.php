@@ -29,8 +29,8 @@ class ExampleTest extends TestCase
 
     public function test_homepage_renders_countdown_with_configured_date(): void
     {
-        \App\Models\AppSetting::set('race_date', '2026-12-25');
-        \App\Models\AppSetting::set('race_time', '08:30');
+        $event = \App\Models\Event::where('is_default', true)->firstOrFail();
+        $event->update(['starts_at' => '2026-12-25 08:30:00', 'countdown_enabled' => true]);
 
         $response = $this->get('/event');
         $response->assertStatus(200);
@@ -50,9 +50,9 @@ class ExampleTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        $this->assertEquals('2026-10-30', \App\Models\AppSetting::get('race_date'));
-        $this->assertEquals('06:00', \App\Models\AppSetting::get('race_time'));
-        $this->assertTrue((bool) \App\Models\AppSetting::get('countdown_enabled'));
+        $event = \App\Models\Event::where('is_default', true)->firstOrFail();
+        $this->assertEquals('2026-10-30 06:00', $event->starts_at->format('Y-m-d H:i'));
+        $this->assertTrue($event->countdown_enabled);
     }
 
     public function test_runner_qr_code_payload_includes_required_fields_and_tshirt_only_on_full_kit(): void
@@ -69,6 +69,7 @@ class ExampleTest extends TestCase
         $fullRunner = \App\Models\Registration::create([
             'race_id' => $race->id,
             'registration_code' => 'KFS-FULL-001',
+            'bib_number' => 2101,
             'first_name' => 'Mohamed',
             'last_name' => 'Salah',
             'email' => 'salah@example.com',
@@ -83,7 +84,7 @@ class ExampleTest extends TestCase
         ]);
 
         $fullPayload = \App\Services\QrCodeService::buildRunnerPayload($fullRunner);
-        $this->assertStringContainsString('RACE NUMBER: KFS-FULL-001', $fullPayload);
+        $this->assertStringContainsString('RACE NUMBER: 2101', $fullPayload);
         $this->assertStringContainsString('DISTANCE: 21 KM', $fullPayload);
         $this->assertStringContainsString('KIT: Full Kit', $fullPayload);
         $this->assertStringContainsString('T-SHIRT SIZE: XL', $fullPayload);
@@ -91,6 +92,7 @@ class ExampleTest extends TestCase
         $basicRunner = \App\Models\Registration::create([
             'race_id' => $race->id,
             'registration_code' => 'KFS-BASIC-002',
+            'bib_number' => 1001,
             'first_name' => 'Ali',
             'last_name' => 'Hassan',
             'email' => 'ali@example.com',
@@ -105,13 +107,18 @@ class ExampleTest extends TestCase
         ]);
 
         $basicPayload = \App\Services\QrCodeService::buildRunnerPayload($basicRunner);
-        $this->assertStringContainsString('RACE NUMBER: KFS-BASIC-002', $basicPayload);
+        $this->assertStringContainsString('RACE NUMBER: 1001', $basicPayload);
         $this->assertStringContainsString('DISTANCE: 21 KM', $basicPayload);
         $this->assertStringContainsString('KIT: Basic Kit', $basicPayload);
         $this->assertStringNotContainsString('T-SHIRT SIZE:', $basicPayload);
 
         $qrDataUri = \App\Services\QrCodeService::generateRunnerQr($fullRunner);
         $this->assertStringStartsWith('data:image/png;base64,', $qrDataUri);
+        $fullRunner->payment_status = 'pending';
+        $this->assertNull(\App\Services\QrCodeService::buildRunnerPayload($fullRunner));
+        $fullRunner->payment_status = 'paid';
+        $fullRunner->bib_number = null;
+        $this->assertNull(\App\Services\QrCodeService::buildRunnerPayload($fullRunner));
     }
 
     public function test_admin_registration_details_page_renders_qr_code(): void
@@ -132,6 +139,7 @@ class ExampleTest extends TestCase
         $runner = \App\Models\Registration::create([
             'race_id' => $race->id,
             'registration_code' => 'KFS-TEST-999',
+            'bib_number' => 1002,
             'first_name' => 'Karim',
             'last_name' => 'Mahmoud',
             'email' => 'karim@example.com',
@@ -199,6 +207,7 @@ class ExampleTest extends TestCase
 
         $race = \App\Models\Race::create([
             'name' => '10 KM Race',
+            'event_id' => \App\Models\Event::where('is_default', true)->value('id'),
             'slug' => '10k-doc-test',
             'distance_label' => '10 KM',
             'distance_km' => 10,
