@@ -16,6 +16,12 @@ use Illuminate\Validation\Rule;
 
 class AdminEventController
 {
+    public function switchEvent(Request $request)
+    {
+        $data = $request->validate(['event' => ['required', 'integer', 'exists:events,id']]);
+        return redirect()->route('admin.events.configure', $data['event']);
+    }
+
     public function index(Request $request)
     {
         $events = Event::query()
@@ -41,6 +47,13 @@ class AdminEventController
     public function configure(Event $event)
     {
         $event->load(['coverPhoto', 'races' => fn ($query) => $query->with('kitPrices')->withCount('registrations')->orderBy('sort_order')->orderBy('id')]);
+        $registrationStats = [
+            'total' => $event->registrations()->count(),
+            'confirmed' => $event->registrations()->where('status', 'confirmed')->count(),
+            'pending' => $event->registrations()->where('payment_status', 'pending')->count(),
+            'revenue' => $event->registrations()->where('payment_status', 'paid')->sum('amount'),
+        ];
+        $eventOptions = Event::query()->orderByDesc('is_current')->orderByDesc('starts_at')->orderBy('title')->get(['id', 'title', 'title_ar']);
         $qrFields = QrCodeService::runnerFields();
         $selectedQrFields = $event->qr_fields ?? AppSetting::get('runner_qr_fields', QrCodeService::defaultRunnerFields());
         if (! is_array($selectedQrFields)) {
@@ -48,7 +61,7 @@ class AdminEventController
         }
         $selectedQrFields = array_values(array_intersect(array_keys($qrFields), $selectedQrFields));
 
-        return view('admin.events.configure', compact('event', 'qrFields', 'selectedQrFields'));
+        return view('admin.events.configure', compact('event', 'qrFields', 'selectedQrFields', 'registrationStats', 'eventOptions'));
     }
 
     public function updateSettings(Request $request, Event $event)
@@ -201,6 +214,7 @@ class AdminEventController
         $data['is_published'] = $request->boolean('is_published');
         $data['is_current'] = $request->boolean('is_current');
         $data['registration_enabled'] = $request->boolean('registration_enabled');
+        $data['invitation_required'] = $request->boolean('invitation_required');
         $data['payments_enabled'] = $request->boolean('payments_enabled', true);
         $data['countdown_enabled'] = $request->boolean('countdown_enabled', true);
         $data['is_default'] = $request->boolean('is_default');
@@ -223,7 +237,7 @@ class AdminEventController
             $this->performDriveSync($event);
         }
 
-        return redirect()->route('admin.events.edit', $event)->with('success', __('Event created.'));
+        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')->with('success', __('Event created. Add distances and prices to finish setup.'));
     }
 
     public function edit(Event $event)
@@ -413,6 +427,7 @@ class AdminEventController
             'is_published' => ['nullable', 'boolean'],
             'is_current' => ['nullable', 'boolean'],
             'registration_enabled' => ['nullable', 'boolean'],
+            'invitation_required' => ['nullable', 'boolean'],
             'payments_enabled' => ['nullable', 'boolean'],
             'countdown_enabled' => ['nullable', 'boolean'],
             'is_default' => ['nullable', 'boolean'],

@@ -18,13 +18,14 @@
         </small>
     </div>
     <div class="stitch-hero-actions">
-        <form method="POST" action="{{ route('admin.registrations.send-qr-reminders') }}" onsubmit="return confirm(@js(__('Send a QR reminder to all :count paid runners? Each eligible runner will receive a separate email.', ['count' => $paidRunnerCount])))">
+        <form id="qr-reminder-form" method="POST" action="{{ route('admin.registrations.send-qr-reminders') }}" onsubmit="const n=document.querySelectorAll('[form=qr-reminder-form]:checked').length; return confirm(n ? @js(__('Send QR reminders to selected eligible runners?')) : @js(__('Send QR reminders to all eligible paid runners in the stated scope?'))) ">
             @csrf
+            @if(request()->filled('event_id'))<input type="hidden" name="event_id" value="{{ request('event_id') }}">@endif
             <button type="submit" class="stitch-btn stitch-btn-secondary" @disabled($paidRunnerCount === 0)>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
-                <span>{{ __('Send QR reminder to all paid runners') }} ({{ $paidRunnerCount }})</span>
+                <span id="reminder-label" data-all="{{ __('Send QR reminder to all paid runners') }} ({{ $paidRunnerCount }})" data-selected="{{ __('Send QR reminder to selected runners') }}">{{ __('Send QR reminder to all paid runners') }} ({{ $paidRunnerCount }})</span>
             </button>
-            <small style="display:block;max-width:300px;margin-top:6px;color:var(--st-text-muted);font-size:10px;line-height:1.45;">{{ __('Only paid runners with an assigned race number are emailed. Pending registrations are not included.') }}</small>
+            <small style="display:block;max-width:300px;margin-top:6px;color:var(--st-text-muted);font-size:10px;line-height:1.45;">{{ request()->filled('event_id') ? __('Select runners below or send to all eligible paid runners in this event. Other filters do not apply.') : __('Select runners below or send to all eligible paid runners across all events. Other filters do not apply.') }}</small>
         </form>
         <a href="{{ route('admin.age-groups') }}" class="stitch-btn stitch-btn-secondary">
             <span>{{ __('Manage age groups') }}</span>
@@ -96,6 +97,7 @@
         <table class="stitch-table">
             <thead>
                 <tr>
+                    <th scope="col">{{ __('Select') }}</th>
                     <th>Bib #</th>
                     <th>{{ __('Age / Age group') }}</th>
                     <th>Reference</th>
@@ -112,6 +114,7 @@
             <tbody>
                 @forelse($registrations as $item)
                     <tr>
+                        <td><input type="checkbox" form="qr-reminder-form" name="registration_ids[]" value="{{ $item->id }}" aria-label="{{ __('Select') }} {{ $item->first_name }} {{ $item->last_name }}" @disabled($item->payment_status !== 'paid' || ! $item->bib_number)></td>
                         <td><span class="stitch-code-badge">{{ $item->bib_number ? '#'.$item->bib_number : '—' }}</span></td>
                         <td>
                             <strong>{{ $item->age_on_race_day ?? '—' }}</strong>
@@ -123,7 +126,7 @@
                             @endif
                         </td>
                         <td>
-                            <a href="{{ route('admin.registrations.show', $item) }}" class="stitch-code-badge">
+                            <a data-runner-details href="{{ route('admin.registrations.show', [$item, 'return_query' => http_build_query(request()->query())]) }}" class="stitch-code-badge">
                                 {{ $item->registration_code }}
                             </a>
                         </td>
@@ -174,7 +177,7 @@
                                     <span class="stitch-badge status-{{ $item->payment_status }}">
                                         @if($item->payment_status === 'paid')
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                                            <span>Paid</span>
+                                            <span>{{ (float) $item->amount == 0 ? __('Free') : __('Paid') }}</span>
                                         @elseif($item->payment_status === 'pending')
                                             <span style="width: 6px; height: 6px; border-radius: 50%; background: #f59e0b;"></span>
                                             <span>Pending</span>
@@ -196,7 +199,7 @@
                             {{ $item->created_at?->format('d M Y') }}
                         </td>
                         <td style="text-align: right;">
-                            <a href="{{ route('admin.registrations.show', $item) }}" class="stitch-btn stitch-btn-secondary" style="padding: 6px 14px; font-size: 11px;">
+                            <a data-runner-details href="{{ route('admin.registrations.show', [$item, 'return_query' => http_build_query(request()->query())]) }}" class="stitch-btn stitch-btn-secondary" style="padding: 6px 14px; font-size: 11px;">
                                 <span>Details</span>
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
                             </a>
@@ -204,7 +207,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="11" style="text-align: center; padding: 48px 20px; color: var(--st-text-muted);">
+                        <td colspan="12" style="text-align: center; padding: 48px 20px; color: var(--st-text-muted);">
                             <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
                                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
                                 <span style="font-size: 14px; font-weight: 700; color: #475569;">No registrations found</span>
@@ -222,4 +225,25 @@
         {{ $registrations->links() }}
     </div>
 </div>
+<dialog id="runner-details-dialog" aria-label="{{ __('Runner Profile') }}" style="position:fixed;inset:0 0 0 auto;margin:0;width:min(100%,1100px);max-width:100%;height:100%;max-height:100%;padding:0;border:0;box-shadow:0 0 30px #163b3140;">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:#fff;border-bottom:1px solid #dce7e0"><strong>{{ __('Runner Profile') }}</strong><button type="button" id="close-runner-details" class="stitch-btn stitch-btn-secondary">{{ __('Close') }} ✕</button></div>
+    <iframe title="{{ __('Runner Profile') }}" id="runner-details-frame" style="width:100%;height:calc(100% - 65px);border:0;background:#f7faf8"></iframe>
+</dialog>
+<script>
+const runnerDialog = document.getElementById('runner-details-dialog');
+document.querySelectorAll('[data-runner-details]').forEach(link => link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0 || !runnerDialog.showModal) return;
+    event.preventDefault();
+    const url = new URL(link.href); url.searchParams.set('embedded', '1');
+    document.getElementById('runner-details-frame').src = url;
+    runnerDialog.showModal();
+}));
+document.getElementById('close-runner-details').addEventListener('click', () => runnerDialog.close());
+runnerDialog.addEventListener('close', () => { document.getElementById('runner-details-frame').src = 'about:blank'; });
+document.querySelectorAll('[form="qr-reminder-form"]').forEach(box => box.addEventListener('change', () => {
+    const label = document.getElementById('reminder-label');
+    const count = document.querySelectorAll('[form="qr-reminder-form"]:checked').length;
+    label.textContent = count ? `${label.dataset.selected} (${count})` : label.dataset.all;
+}));
+</script>
 @endsection

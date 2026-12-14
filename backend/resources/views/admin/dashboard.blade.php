@@ -19,8 +19,8 @@
     <header class="kfs-dashboard-heading">
         <div class="kfs-dashboard-heading-copy">
             <div class="kfs-dashboard-eyebrow"><span></span>{{ __('Race operations') }}</div>
-            <h1>{{ __('Race overview') }}</h1>
-            <p>{{ __('Monitor registrations, payments, and race-day readiness from one place.') }}</p>
+            <h1>{{ __('Dashboard') }}</h1>
+            <p>{{ __('Registration and payment totals across all events.') }}</p>
         </div>
         <div class="kfs-dashboard-actions">
             <a class="kfs-dashboard-button secondary" href="{{ route('admin.export-overview') }}">
@@ -40,7 +40,7 @@
                 <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3"/></svg>
             </div>
             <div class="kfs-race-control-copy">
-                <div class="kfs-race-control-label">{{ __('Race day & countdown') }}</div>
+                <div class="kfs-race-control-label">{{ __('Default event') }} · {{ $defaultEvent?->translated('title') ?? __('Race day & countdown') }}</div>
                 <h2 id="kfs-race-control-title">{{ \Carbon\Carbon::parse($raceDate ?? '2026-11-20')->translatedFormat('l, d F Y') }} <span>·</span> {{ $raceTime ?? '07:00' }}</h2>
                 <span class="kfs-countdown-state {{ ($countdownEnabled ?? true) ? 'is-active' : 'is-hidden' }}">
                     <i></i>{{ ($countdownEnabled ?? true) ? __('Countdown active on website') : __('Countdown hidden on website') }}
@@ -67,6 +67,13 @@
                 <a href="{{ route('admin.event-settings') }}">{{ __('Full settings') }} <span aria-hidden="true">→</span></a>
             </div>
         </form>
+    </section>
+
+    <section class="kfs-dashboard-panel" style="margin:20px 0">
+        <div class="kfs-panel-heading"><div><span class="kfs-panel-eyebrow">{{ __('EVENTS') }}</span><h2>{{ __('Current events') }}</h2></div><a class="kfs-panel-link" href="{{ route('admin.events.index') }}">{{ __('View all events') }} →</a></div>
+        @forelse($activeEvents as $event)
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #e5ece9"><div><strong>{{ $event->translated('title') }}</strong><small style="display:block">{{ $event->starts_at?->format('d M Y') ?? __('Date not set') }} · {{ $event->registrations_count }} {{ __('registrations') }}</small></div><a class="kfs-panel-link" href="{{ route('admin.events.configure', $event) }}">{{ __('Manage event') }} →</a></div>
+        @empty <p>{{ __('No current events') }}</p> @endforelse
     </section>
 
     <section class="kfs-dashboard-kpis" aria-label="{{ __('Race summary') }}">
@@ -221,7 +228,7 @@
         </div>
     </section>
 
-    <section class="kfs-danger-zone" aria-labelledby="kfs-danger-title">
+    <details><summary style="cursor:pointer;color:#9c2424;margin:20px 0">{{ __('Advanced administration') }}</summary><section class="kfs-danger-zone" aria-labelledby="kfs-danger-title">
         <div class="kfs-danger-copy">
             <span class="kfs-danger-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
@@ -241,6 +248,6 @@
             </label>
             <button class="kfs-dashboard-button danger" type="submit">{{ __('Remove all orders') }}</button>
         </form>
-    </section>
+    </section></details>
 </div>
 @endsection

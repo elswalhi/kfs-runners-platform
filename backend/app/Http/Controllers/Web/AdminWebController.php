@@ -46,6 +46,7 @@ class AdminWebController
         });
 
         $defaultEvent = Event::query()->where('is_default', true)->first();
+        $activeEvents = Event::query()->where('is_current', true)->withCount('registrations')->orderBy('starts_at')->get();
         $raceDate = $defaultEvent?->starts_at?->format('Y-m-d') ?? AppSetting::get('race_date', '2026-11-20');
         $ageDate = Carbon::parse($raceDate);
         $recent->each(function (Registration $registration) use ($ageGroups, $ageDate) {
@@ -56,7 +57,7 @@ class AdminWebController
         $raceTime = $defaultEvent?->starts_at?->format('H:i') ?? AppSetting::get('race_time', '07:00');
         $countdownEnabled = $defaultEvent?->countdown_enabled ?? (bool) AppSetting::get('countdown_enabled', true);
 
-        return view('admin.dashboard', compact('total', 'paid', 'pending', 'failed', 'revenue', 'recent', 'raceBreakdown', 'trend', 'raceDate', 'raceTime', 'countdownEnabled', 'teamCount', 'paymentCount'));
+        return view('admin.dashboard', compact('total', 'paid', 'pending', 'failed', 'revenue', 'recent', 'raceBreakdown', 'trend', 'raceDate', 'raceTime', 'countdownEnabled', 'teamCount', 'paymentCount', 'activeEvents', 'defaultEvent'));
     }
 
     public function registrations(Request $request)
@@ -71,7 +72,8 @@ class AdminWebController
             $registration->setAttribute('age_on_race_day', $age);
             $registration->setAttribute('age_group_name', $ageGroups->first(fn (AgeGroup $group) => $group->containsAge($age))?->name);
         });
-        $paidRunnerCount = Registration::query()->where('payment_status', 'paid')->count();
+        $selectedEventId = $request->integer('event_id');
+        $paidRunnerCount = Registration::query()->where('payment_status', 'paid')->when($selectedEventId, fn ($query) => $query->whereHas('race', fn ($race) => $race->where('event_id', $selectedEventId)))->count();
 
         return view('admin.registrations', compact('registrations', 'races', 'events', 'ageGroups', 'raceDate', 'paidRunnerCount'));
     }
@@ -211,13 +213,16 @@ class AdminWebController
         return back()->with('success', __('Runner QR reminder sent to :email.', ['email' => $registration->email]));
     }
 
-    public function sendQrRemindersToPaidRunners()
+    public function sendQrRemindersToPaidRunners(Request $request)
     {
+        $data = $request->validate(['event_id' => ['nullable', 'integer', 'exists:events,id'], 'registration_ids' => ['nullable', 'array', 'max:25'], 'registration_ids.*' => ['integer', 'distinct', 'exists:registrations,id']]);
+        $eventId = $data['event_id'] ?? null;
+        $registrationIds = $data['registration_ids'] ?? [];
         if (config('mail.default') === 'log') {
             return back()->withErrors(__('Email delivery is not configured. Set up SMTP before sending runner QR codes.'));
         }
 
-        $paidRunnerCount = Registration::query()->where('payment_status', 'paid')->count();
+        $paidRunnerCount = Registration::query()->where('payment_status', 'paid')->when($eventId, fn ($query) => $query->whereHas('race', fn ($race) => $race->where('event_id', $eventId)))->when($registrationIds, fn ($query) => $query->whereIn('id', $registrationIds))->count();
         if ($paidRunnerCount === 0) {
             return back()->with('success', __('There are no paid runners to remind.'));
         }
@@ -229,6 +234,8 @@ class AdminWebController
         Registration::query()
             ->with(['race', 'team'])
             ->where('payment_status', 'paid')
+            ->when($eventId, fn ($query) => $query->whereHas('race', fn ($race) => $race->where('event_id', $eventId)))
+            ->when($registrationIds, fn ($query) => $query->whereIn('id', $registrationIds))
             ->orderBy('id')
             ->chunkById(25, function ($registrations) use (&$sent, &$skipped, &$failed) {
                 foreach ($registrations as $registration) {
@@ -292,6 +299,15 @@ class AdminWebController
         ], $qrPng));
 
         return true;
+    }
+
+    public function confirmKitPickup(Request $request, Registration $registration)
+    {
+        $updated = Registration::query()->whereKey($registration->id)->where('payment_status', 'paid')->whereNotNull('bib_number')->whereNull('kit_collected_at')->update(['kit_collected_at' => now(), 'kit_collected_by' => $request->user()->id]);
+        if (! $updated) {
+            return back()->withErrors(__('Kit pickup was already recorded or the registration is not eligible.'));
+        }
+        return back()->with('success', __('Kit pickup confirmed.'));
     }
 
     public function updateRegistration(Request $request, Registration $registration)

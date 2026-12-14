@@ -106,6 +106,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/registrations/{registration}', [AdminWebController::class, 'registration'])->name('registrations.show');
         Route::post('/registrations/{registration}/send-qr', [AdminWebController::class, 'sendRegistrationQr'])->middleware('throttle:5,1')->name('registrations.send-qr');
         Route::patch('/registrations/{registration}', [AdminWebController::class, 'updateRegistration'])->name('registrations.update');
+        Route::post('/registrations/{registration}/kit-pickup', [AdminWebController::class, 'confirmKitPickup'])->name('registrations.kit-pickup');
         Route::get('/registrations/{registration}/document', [AdminWebController::class, 'registrationDocument'])->name('registrations.document');
         Route::get('/payments', [AdminWebController::class, 'payments'])->name('payments');
         Route::get('/races', [AdminWebController::class, 'races'])->name('races');
@@ -117,6 +118,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('/races/{race}', [AdminWebController::class, 'updateRace'])->name('races.update');
         Route::delete('/races/{race}', [AdminWebController::class, 'deleteRace'])->name('races.destroy');
         Route::get('/events', [AdminEventController::class, 'index'])->name('events.index');
+        Route::get('/events/switch', [AdminEventController::class, 'switchEvent'])->name('events.switch');
         Route::get('/events/create', [AdminEventController::class, 'create'])->name('events.create');
         Route::post('/events', [AdminEventController::class, 'store'])->name('events.store');
         Route::get('/events/{event}/configure', [AdminEventController::class, 'configure'])->name('events.configure');

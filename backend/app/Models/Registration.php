@@ -18,7 +18,7 @@ class Registration extends Model
         'registration_code', 'bib_number', 'race_id', 'promo_code_id', 'promo_code', 'team_id', 'runner_account_id', 'kit_type',
         'first_name', 'last_name', 'email', 'phone', 'birth_date', 'gender', 'id_number',
         'shirt_size', 'team_name', 'document_path', 'status', 'payment_status',
-        'amount', 'discount_amount', 'original_amount', 'currency', 'notes',
+        'amount', 'discount_amount', 'original_amount', 'currency', 'notes', 'kit_collected_at', 'kit_collected_by',
     ];
 
     protected function casts(): array
@@ -30,6 +30,7 @@ class Registration extends Model
             'amount' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'original_amount' => 'decimal:2',
+            'kit_collected_at' => 'datetime',
         ];
     }
 
@@ -69,4 +70,5 @@ class Registration extends Model
     public function promoCode(): BelongsTo { return $this->belongsTo(PromoCode::class); }
     public function team(): BelongsTo { return $this->belongsTo(Team::class); }
     public function payments(): HasMany { return $this->hasMany(Payment::class); }
+    public function kitCollectedBy(): BelongsTo { return $this->belongsTo(User::class, 'kit_collected_by'); }
 }

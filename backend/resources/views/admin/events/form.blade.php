@@ -5,6 +5,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/kfs-admin-events.css') }}">
+    <style>.event-admin-form [hidden]{display:none!important}</style>
 @endpush
 
 @section('content')
@@ -22,8 +23,11 @@
     @csrf
     @unless ($isCreating) @method('PUT') @endunless
     <section class="event-admin-panel">
+        @if($isCreating)
+        <div class="event-config-banner" style="margin-bottom:20px"><strong>{{ __('Create event') }}</strong><span>{{ __('1. Event details') }} → {{ __('2. Registration settings') }} → {{ __('3. Add distances and pricing') }}</span></div>
+        @endif
         <header><h2>{{ __('Event information') }}</h2><p>{{ __('These details appear on the public event page.') }}</p></header>
-        <div class="event-admin-fields">
+        <div class="event-admin-fields" data-create-details>
             <label><span>{{ __('Event title (English)') }} <b>*</b></span><input type="text" name="title" value="{{ old('title', $event->title) }}" maxlength="180" required data-event-title></label>
             <label><span>{{ __('Event title (Arabic)') }}</span><input type="text" name="title_ar" value="{{ old('title_ar', $event->title_ar) }}" maxlength="180" dir="rtl"></label>
             <label><span>{{ __('Page slug') }} <b>*</b></span><input type="text" name="slug" value="{{ old('slug', $event->slug) }}" maxlength="200" required data-event-slug><small>{{ __('Used in the public event page URL.') }}</small></label>
@@ -46,12 +50,18 @@
         @if ($isCreating)
             <label class="event-admin-upload"><span>{{ __('Event photos') }}</span><input type="file" name="photos[]" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple><small>{{ __('Select up to 20 JPG, PNG, or WebP images. The first image becomes the cover. Max 5 MB each.') }}</small></label>
         @endif
+        <div data-create-registration>
+        <h3>{{ __('Registration settings') }}</h3>
         <div class="event-admin-status-grid">
             @foreach ([['is_current', __('Show as a current event'), $event->is_current], ['registration_enabled', __('Accept registrations'), $event->registration_enabled], ['payments_enabled', __('Accept EasyKash payments'), $event->payments_enabled ?? true], ['countdown_enabled', __('Show event countdown'), $event->countdown_enabled ?? true], ['is_published', __('Publish public event page'), $event->is_published], ['is_default', __('Use as default event'), $event->is_default]] as [$settingName, $settingLabel, $settingChecked])
                 <label><input type="hidden" name="{{ $settingName }}" value="0"><input type="checkbox" name="{{ $settingName }}" value="1" {{ old($settingName, $settingChecked) ? 'checked' : '' }}><span>{{ $settingLabel }}</span></label>
             @endforeach
+            @if($isCreating)<label><input type="hidden" name="invitation_required" value="0"><input type="checkbox" name="invitation_required" value="1" @checked(old('invitation_required'))><span>{{ __('Require a single-use invitation for free registration') }}</span></label>@endif
         </div>
-        <div class="event-admin-form-actions"><button class="stitch-btn stitch-btn-primary" type="submit">{{ $isCreating ? __('Create event') : __('Save event') }}</button><a href="{{ route('admin.events.index') }}">{{ __('Cancel') }}</a></div>
+        @if($isCreating)<p style="margin-top:16px;color:#536e66">{{ __('After creating the event, add distances and kit prices in event settings before opening registration.') }}</p>@endif
+        </div>
+        @if($isCreating)<div data-create-review hidden><h3>{{ __('Review event') }}</h3><p><strong data-review-title></strong></p><p data-review-registration></p><p>{{ __('After creating the event, add its distances and pricing in event settings.') }}</p></div>@endif
+        <div class="event-admin-form-actions">@if($isCreating)<button class="stitch-btn stitch-btn-secondary" type="button" data-create-back hidden>{{ __('Back') }}</button><button class="stitch-btn stitch-btn-primary" type="button" data-create-next hidden>{{ __('Continue') }}</button>@endif<button class="stitch-btn stitch-btn-primary" type="submit" data-create-submit>{{ $isCreating ? __('Create event') : __('Save event') }}</button><a href="{{ route('admin.events.index') }}">{{ __('Cancel') }}</a></div>
     </section>
 </form>
 
@@ -123,6 +133,31 @@
 
 @push('scripts')
 <script>
+    @if($isCreating)
+    (() => {
+        const form = document.querySelector('.event-admin-form');
+        const details = form.querySelector('[data-create-details]');
+        const registration = form.querySelector('[data-create-registration]');
+        const upload = form.querySelector('.event-admin-upload');
+        const next = form.querySelector('[data-create-next]');
+        const back = form.querySelector('[data-create-back]');
+        const submit = form.querySelector('[data-create-submit]');
+        const review = form.querySelector('[data-create-review]');
+        let current = 0;
+        function step(number) {
+            current = number; details.hidden = number !== 0; if (upload) upload.hidden = number !== 0;
+            registration.hidden = number !== 1; review.hidden = number !== 2;
+            next.hidden = number === 2; back.hidden = number === 0; submit.hidden = number !== 2;
+            if (number === 2) {
+                review.querySelector('[data-review-title]').textContent = form.querySelector('[name=title]').value;
+                review.querySelector('[data-review-registration]').textContent = form.querySelector('[name=invitation_required][type=checkbox]').checked ? @js(__('Invitation only')) : @js(__('Open registration settings'));
+            }
+        }
+        next.addEventListener('click', () => { if (current === 0) for (const field of details.querySelectorAll('input,textarea,select')) { if (!field.reportValidity()) return; } step(current + 1); });
+        back.addEventListener('click', () => step(current - 1));
+        step(0);
+    })();
+    @endif
 (() => {
     const title = document.querySelector('[data-event-title]');
     const slug = document.querySelector('[data-event-slug]');

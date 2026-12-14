@@ -15,6 +15,22 @@
 
 <div class="event-config-banner"><strong>{{ __('Only applies to this event') }}</strong><span>{{ __('Race settings and prices are isolated. Other event configurations remain unchanged.') }}</span></div>
 
+<form method="GET" action="{{ route('admin.events.switch') }}" style="margin-top:16px;display:flex;align-items:end;gap:8px;flex-wrap:wrap">
+    <label><span style="display:block;font-weight:700;margin-bottom:6px">{{ __('Switch event') }}</span><select name="event" class="stitch-select">@foreach($eventOptions as $option)<option value="{{ $option->id }}" @selected($event->id === $option->id)>{{ $option->translated('title') }}</option>@endforeach</select></label>
+    <button class="stitch-btn stitch-btn-secondary" type="submit">{{ __('Open') }}</button>
+</form>
+
+<div class="event-admin-stats" style="margin: 18px 0">
+    <article><span>{{ __('Registrations') }}</span><strong>{{ number_format($registrationStats['total']) }}</strong></article>
+    <article><span>{{ __('Confirmed') }}</span><strong>{{ number_format($registrationStats['confirmed']) }}</strong></article>
+    <article><span>{{ __('Pending payments') }}</span><strong>{{ number_format($registrationStats['pending']) }}</strong></article>
+    <article><span>{{ __('Collected') }}</span><strong>EGP {{ number_format($registrationStats['revenue'], 2) }}</strong></article>
+</div>
+<div class="event-config-heading-actions" style="margin-bottom: 20px; flex-wrap: wrap">
+    <a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.registrations', ['event_id' => $event->id]) }}">{{ __('Participants') }}</a>
+    @if($event->invitation_required)<a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.events.invitations.index', $event) }}">{{ __('Manage invitations') }}</a>@endif
+</div>
+
 <div class="event-config-layout">
     <nav class="event-config-tabs" role="tablist" aria-label="{{ __('Event configuration') }}">
         <button type="button" role="tab" aria-selected="true" class="active" data-event-tab="overview">{{ __('Overview') }}</button>

@@ -15,7 +15,7 @@
         <p class="stitch-hero-desc">Reference: <strong>{{ $registration->registration_code }}</strong> · Registered on {{ $registration->created_at?->format('d M Y, h:i A') }}</p>
     </div>
     <div class="stitch-hero-actions">
-        <a href="{{ route('admin.registrations') }}" class="stitch-btn stitch-btn-secondary">
+        <a href="{{ route('admin.registrations') }}{{ request()->filled('return_query') ? '?' . request('return_query') : '' }}" class="stitch-btn stitch-btn-secondary">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
             <span>Back to Registrations</span>
         </a>
@@ -171,6 +171,13 @@
                 </div>
 
                 <!-- Summary Chips -->
+                <div style="margin-top:15px;width:100%;padding:12px;background:#f2f8f5;border-radius:10px">
+                    @if($registration->kit_collected_at)
+                        <strong>{{ __('Kit collected') }}</strong><small style="display:block">{{ $registration->kit_collected_at->format('d M Y, H:i') }} · {{ $registration->kitCollectedBy?->name ?? __('Administrator') }}</small>
+                    @else
+                        <form method="POST" action="{{ route('admin.registrations.kit-pickup', $registration) }}" onsubmit="return confirm(@js(__('Confirm that this runner has collected the kit?')))" >@csrf<button class="stitch-btn stitch-btn-primary" type="submit">{{ __('Confirm kit pickup') }}</button></form>
+                    @endif
+                </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 14px;">
                     <span style="font-size: 11px; font-weight: 800; background: #ecfdf5; color: #047857; padding: 4px 10px; border-radius: 100px;">
                         🏁 {{ $registration->race?->distance_label }}
