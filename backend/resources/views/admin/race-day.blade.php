@@ -18,7 +18,7 @@
 @forelse($results as $runner)
 <article class="stitch-panel" style="margin-bottom:12px">
 <h2>{{ $runner->first_name }} {{ $runner->last_name }}</h2>
-<p>{{ $runner->registration_code }} · {{ __('Bib') }} {{ $runner->bib_number ?? '—' }} · {{ $runner->race?->distance_label }} · {{ ucfirst($runner->kit_type) }} @if($runner->shirt_size) · {{ $runner->shirt_size }} @endif</p>
+<p>{{ $runner->registration_code }} · {{ __('Bib') }} {{ $runner->bib_number ?? '—' }} · {{ $runner->race?->distance_label }} · {{ $runner->kitLabel() }} @if($runner->shirt_size) · {{ $runner->shirt_size }} @endif</p>
 <p>{{ __('Registration') }}: {{ ucfirst($runner->status) }} · {{ __('Payment') }}: {{ ucfirst($runner->payment_status) }}</p>
 @if($runner->kit_collected_at)<p><strong>{{ __('Kit collected') }}</strong> · {{ $runner->kit_collected_at->format('d M Y H:i') }} · {{ $runner->kitCollectedBy?->name ?? __('Administrator') }}</p>
 @elseif($runner->payment_status === 'paid' && $runner->bib_number)

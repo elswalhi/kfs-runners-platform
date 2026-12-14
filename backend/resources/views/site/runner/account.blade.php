@@ -110,7 +110,7 @@
                                 @foreach ($registrations as $registration)
                                     @php
                                         $registrationEvent = $registration->race?->event;
-                                        $kitLabel = $registration->kit_type === 'full' ? __('Full Kit') : __('Basic Kit');
+                                        $kitLabel = $registration->kitLabel();
                                         $paymentLabel = match ($registration->payment_status) {
                                             'paid' => __('Paid'),
                                             'failed' => __('Failed'),

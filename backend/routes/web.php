@@ -133,6 +133,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('/events/{event}/invitations/{invitation}/revoke', [AdminEventInvitationController::class, 'revoke'])->name('events.invitations.revoke');
         Route::put('/events/{event}/settings', [AdminEventController::class, 'updateSettings'])->name('events.settings.update');
         Route::post('/events/{event}/races', [AdminEventController::class, 'storeRace'])->name('events.races.store');
+        Route::post('/events/{event}/races/{race}/kits', [AdminEventController::class, 'storeKit'])->name('events.races.kits.store');
+        Route::put('/events/{event}/races/{race}/kits/{kit}', [AdminEventController::class, 'updateKit'])->name('events.races.kits.update');
         Route::put('/events/{event}/races/{race}', [AdminEventController::class, 'updateRace'])->name('events.races.update');
         Route::delete('/events/{event}/races/{race}', [AdminEventController::class, 'destroyRace'])->name('events.races.destroy');
         Route::get('/events/{event}/edit', [AdminEventController::class, 'edit'])->name('events.edit');

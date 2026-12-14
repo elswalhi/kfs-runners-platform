@@ -38,7 +38,7 @@ class AdminWebController
         $pending = Registration::query()->where('payment_status', 'pending')->count();
         $failed = Registration::query()->whereIn('payment_status', ['failed', 'refunded'])->count();
         $revenue = Registration::query()->where('payment_status', 'paid')->sum('amount');
-        $recent = Registration::query()->with('race')->latest()->limit(8)->get();
+        $recent = Registration::query()->with('race.kitPrices')->latest()->limit(8)->get();
         $ageGroups = AgeGroup::query()->orderBy('min_age')->get();
         $raceBreakdown = Race::query()->withCount('registrations')->orderBy('sort_order')->get();
         $teamCount = Team::query()->count();
@@ -98,7 +98,7 @@ class AdminWebController
             foreach ($rows as $registration) {
                 $age = $registration->ageOn($registration->race?->event?->starts_at ?? $raceDate);
                 $ageGroup = $ageGroups->first(fn (AgeGroup $group) => $group->containsAge($age))?->name;
-                $values = [$registration->registration_code, $registration->bib_number, $registration->race?->event?->title, $age, $ageGroup, $registration->first_name, $registration->last_name, $registration->email, $registration->phone, $registration->race?->name, $registration->kit_type, $registration->shirt_size, $registration->amount, $registration->currency, $registration->status, $registration->payment_status, $registration->created_at?->toISOString()];
+                $values = [$registration->registration_code, $registration->bib_number, $registration->race?->event?->title, $age, $ageGroup, $registration->first_name, $registration->last_name, $registration->email, $registration->phone, $registration->race?->name, $registration->kitLabel(), $registration->shirt_size, $registration->amount, $registration->currency, $registration->status, $registration->payment_status, $registration->created_at?->toISOString()];
                 fputcsv($output, array_map(static fn ($value) => is_string($value) && preg_match('/\A[=+@-]/', $value) ? "'" . $value : $value, $values));
             }
             fclose($output);
@@ -300,6 +300,7 @@ class AdminWebController
             'race' => $registration->race?->name ?? '—',
             'distance' => $registration->race?->distance_label ?? '—',
             'kit' => $registration->kit_type,
+            'kit_label' => $registration->kitLabel(),
             'shirt_size' => $registration->shirt_size,
             'team' => $registration->team?->name ?? $registration->team_name,
             'event' => $registration->race?->event?->translated('title'),
@@ -490,10 +491,7 @@ class AdminWebController
 
     public function pricing()
     {
-        $races = Race::query()->with(['event', 'kitPrices'])->orderBy('event_id')->orderBy('sort_order')->get();
-        $prices = RaceKitPrice::query()->with('race')->orderBy('race_id')->orderBy('kit_type')->get();
-
-        return view('admin.pricing', compact('races', 'prices'));
+        return redirect()->route('admin.events.index')->with('success', __('Choose an event to manage its distances and kits.'));
     }
 
     public function storePrice(Request $request)
@@ -937,7 +935,7 @@ class AdminWebController
 
     private function registrationQuery(Request $request)
     {
-        $query = Registration::query()->with(['race.event', 'team'])->latest();
+        $query = Registration::query()->with(['race.event', 'race.kitPrices', 'team'])->latest();
         if ($search = trim((string) $request->query('search'))) {
             $query->where(fn ($builder) => $builder
                 ->where('registration_code', 'like', "%{$search}%")

@@ -78,8 +78,8 @@ class PublicRegistrationController extends Controller
             'idNumber' => ['nullable', 'string', 'max:100'],
             'race' => ['required', 'string', 'exists:races,slug'],
             'event' => ['nullable', 'string', 'exists:events,slug'],
-            'kit' => ['required', Rule::in(['full', 'basic'])],
-            'shirtSize' => ['nullable', Rule::requiredIf($request->input('kit') === 'full'), Rule::in(['S', 'M', 'L', 'XL', 'XXL'])],
+            'kit' => ['required', 'string', 'max:20', 'alpha_dash'],
+            'shirtSize' => ['nullable', Rule::in(['S', 'M', 'L', 'XL', 'XXL'])],
             'teamName' => ['nullable', 'string', 'max:150'],
             'promoCode' => ['nullable', 'string', 'max:64'],
             'invitation_token' => ['nullable', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
@@ -125,6 +125,7 @@ class PublicRegistrationController extends Controller
         if (! $price) {
             return response()->json(['message' => 'This race and kit option is currently unavailable.'], 422);
         }
+        if ($price->needsShirt() && empty($validated['shirtSize'])) return response()->json(['message' => 'Please select a T-shirt size.'], 422);
 
         $originalAmount = (float) $price->price;
         $discountAmount = 0.00;
@@ -171,6 +172,7 @@ class PublicRegistrationController extends Controller
                     'promo_code_id' => $promo?->id,
                     'promo_code' => $promo?->code,
                     'kit_type' => $validated['kit'],
+                    'kit_label' => $price->label ?: ucfirst($price->kit_type) . ' Kit',
                     'first_name' => $validated['firstName'],
                     'last_name' => $validated['lastName'],
                     'email' => $validated['email'],
@@ -178,7 +180,7 @@ class PublicRegistrationController extends Controller
                     'birth_date' => $validated['birthDate'] ?? null,
                     'gender' => $validated['gender'] ?? null,
                     'id_number' => $validated['idNumber'] ?? null,
-                    'shirt_size' => $validated['kit'] === 'full' ? ($validated['shirtSize'] ?? null) : null,
+                    'shirt_size' => $price->needsShirt() ? ($validated['shirtSize'] ?? null) : null,
                     'team_name' => $validated['teamName'] ?? null,
                     'document_path' => $documentPath,
                     'status' => 'confirmed',
@@ -278,6 +280,7 @@ class PublicRegistrationController extends Controller
                 'promo_code_id' => $promo?->id,
                 'promo_code' => $promo?->code,
                 'kit_type' => $validated['kit'],
+                'kit_label' => $price->label ?: ucfirst($price->kit_type) . ' Kit',
                 'first_name' => $validated['firstName'],
                 'last_name' => $validated['lastName'],
                 'email' => $validated['email'],
@@ -285,7 +288,7 @@ class PublicRegistrationController extends Controller
                 'birth_date' => $validated['birthDate'] ?? null,
                 'gender' => $validated['gender'] ?? null,
                 'id_number' => $validated['idNumber'] ?? null,
-                'shirt_size' => $validated['kit'] === 'full' ? ($validated['shirtSize'] ?? null) : null,
+                'shirt_size' => $price->needsShirt() ? ($validated['shirtSize'] ?? null) : null,
                 'team_name' => $validated['teamName'] ?? null,
                 'document_path' => $documentPath,
                 'status' => 'pending',
@@ -393,7 +396,7 @@ class PublicRegistrationController extends Controller
             'runners.*.gender' => ['nullable', Rule::in(['male', 'female'])],
             'runners.*.idNumber' => ['nullable', 'string', 'max:100'],
             'runners.*.race' => ['required', 'string', 'exists:races,slug'],
-            'runners.*.kit' => ['required', Rule::in(['full', 'basic'])],
+            'runners.*.kit' => ['required', 'string', 'max:20', 'alpha_dash'],
             'runners.*.shirtSize' => ['nullable', Rule::in(['S', 'M', 'L', 'XL', 'XXL'])],
             'runners.*.idFile' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
             'idFile' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
@@ -451,7 +454,7 @@ class PublicRegistrationController extends Controller
                 return response()->json(['message' => "Package for runner #" . ($index + 1) . " is unavailable."], 422);
             }
 
-            if ($runner['kit'] === 'full' && empty($runner['shirtSize'])) {
+            if ($price->needsShirt() && empty($runner['shirtSize'])) {
                 return response()->json(['message' => "Please select a T-shirt size for runner #" . ($index + 1) . "."], 422);
             }
 
@@ -525,6 +528,7 @@ class PublicRegistrationController extends Controller
                     'promo_code_id' => $promo?->id,
                     'promo_code' => $promo?->code,
                     'kit_type' => $r['kit'],
+                    'kit_label' => $item['price']->label ?: ucfirst($item['price']->kit_type) . ' Kit',
                     'first_name' => $r['firstName'],
                     'last_name' => $r['lastName'],
                     'email' => $runnerEmail,
@@ -532,7 +536,7 @@ class PublicRegistrationController extends Controller
                     'birth_date' => $r['birthDate'] ?? null,
                     'gender' => $r['gender'] ?? null,
                     'id_number' => $r['idNumber'] ?? null,
-                    'shirt_size' => $r['kit'] === 'full' ? ($r['shirtSize'] ?? null) : null,
+                    'shirt_size' => $item['price']->needsShirt() ? ($r['shirtSize'] ?? null) : null,
                     'team_name' => $team->name,
                     'document_path' => $documentPath,
                     'status' => $isPaid ? 'confirmed' : 'pending',

@@ -220,7 +220,7 @@
                             </td>
                             <td><span class="kfs-distance-chip">{{ $registration->race?->distance_label ?? '—' }}</span></td>
                             <td><a class="kfs-registration-code" href="{{ route('admin.registrations.show', $registration) }}">{{ $registration->registration_code }}</a></td>
-                            <td><span class="kfs-kit-label">{{ ucfirst($registration->kit_type) }}@if($registration->shirt_size) <small>· {{ $registration->shirt_size }}</small>@endif</span></td>
+                            <td><span class="kfs-kit-label">{{ $registration->kitLabel() }}@if($registration->shirt_size) <small>· {{ $registration->shirt_size }}</small>@endif</span></td>
                             <td><strong class="kfs-amount">EGP {{ number_format($registration->amount, 2) }}</strong></td>
                             <td><span class="kfs-payment-status status-{{ $registration->payment_status }}"><i></i>{{ __(ucfirst($registration->payment_status)) }}</span></td>
                             <td><time class="kfs-registered-at" datetime="{{ $registration->created_at?->toIso8601String() }}">{{ $registration->created_at?->format('d M Y, h:i A') }}</time></td>

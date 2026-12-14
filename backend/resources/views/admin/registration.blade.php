@@ -89,7 +89,7 @@
             <div class="stitch-detail-item">
                 <span class="label">Package & Kit</span>
                 <strong class="val">
-                    {{ ucfirst($registration->kit_type) }}
+                    {{ $registration->kitLabel() }}
                     @if($registration->shirt_size)
                         (Size: {{ $registration->shirt_size }})
                     @endif
@@ -183,9 +183,9 @@
                         🏁 {{ $registration->race?->distance_label }}
                     </span>
                     <span style="font-size: 11px; font-weight: 800; background: #eff6ff; color: #1e40af; padding: 4px 10px; border-radius: 100px;">
-                        📦 {{ ucfirst($registration->kit_type) }}
+                        📦 {{ $registration->kitLabel() }}
                     </span>
-                    @if(str_contains(strtolower($registration->kit_type), 'full') && $registration->shirt_size)
+                    @if($registration->shirt_size)
                     <span style="font-size: 11px; font-weight: 800; background: #fef2f2; color: #991b1b; padding: 4px 10px; border-radius: 100px;">
                         👕 T-Shirt: {{ strtoupper($registration->shirt_size) }}
                     </span>

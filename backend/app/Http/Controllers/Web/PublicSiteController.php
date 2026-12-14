@@ -145,7 +145,7 @@ class PublicSiteController
             $kit = $request->query('kit');
             $selection = array_filter([
                 'race' => is_string($race) && $races->contains('slug', $race) ? $race : null,
-                'kit' => in_array($kit, ['full', 'basic'], true) ? $kit : null,
+                'kit' => is_string($kit) && $races->contains(fn ($race) => $race->kitPrices->contains('kit_type', $kit)) ? $kit : null,
             ]);
             $guestUrl = $event
                 ? route('events.register', ['event' => $event->slug, 'guest' => 1, ...$selection])

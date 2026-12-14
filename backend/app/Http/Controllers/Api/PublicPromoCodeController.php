@@ -19,7 +19,7 @@ class PublicPromoCodeController extends Controller
             'code' => ['required', 'string', 'max:64'],
             'race' => ['nullable', 'string', 'exists:races,slug'],
             'event' => ['nullable', 'string', 'exists:events,slug'],
-            'kit' => ['nullable', Rule::in(['full', 'basic'])],
+            'kit' => ['nullable', 'string', 'max:20', 'alpha_dash'],
             'total' => ['nullable', 'numeric', 'min:0'],
         ]);
 

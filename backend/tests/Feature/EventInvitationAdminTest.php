@@ -13,6 +13,28 @@ class EventInvitationAdminTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_wizard_can_create_event_with_only_one_kit(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.events.store'), ['wizard' => 1, 'title' => 'Single kit', 'slug' => 'single-kit', 'event_year' => 2027, 'registration_mode' => 'free', 'race_name' => 'Five', 'race_slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500, 'basic_price' => 0, 'qr_fields' => ['race_number']])->assertSessionHasNoErrors();
+        $race = Event::where('slug', 'single-kit')->firstOrFail()->races()->firstOrFail();
+        $this->assertSame(['basic'], $race->kitPrices()->pluck('kit_type')->all());
+    }
+
+    public function test_event_kit_management_preserves_existing_registration_name_and_scope(): void
+    {
+        $event = Event::create(['title' => 'Kits', 'slug' => 'kits-event', 'event_year' => 2027, 'free_registration' => true]);
+        $other = Event::create(['title' => 'Other kits', 'slug' => 'other-kits', 'event_year' => 2027]);
+        $race = $event->races()->create(['name' => 'Run', 'slug' => 'run', 'distance_label' => '5 KM', 'category_type' => 'individual', 'is_active' => true]);
+        $kit = $race->kitPrices()->create(['kit_type' => 'basic', 'label' => 'Basic Kit', 'price' => 0, 'currency' => 'EGP', 'is_active' => true]);
+        $runner = \App\Models\Registration::create(['race_id' => $race->id, 'registration_code' => 'KFS-KIT-OLD', 'first_name' => 'Old', 'last_name' => 'Runner', 'email' => 'old@example.com', 'phone' => '01012345678', 'birth_date' => '1995-01-01', 'gender' => 'male', 'kit_type' => 'basic', 'payment_status' => 'paid', 'amount' => 0, 'currency' => 'EGP']);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->put(route('admin.events.races.kits.update', [$event, $race, $kit]), ['label' => 'New name', 'price' => 0, 'is_active' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('Basic Kit', $runner->fresh()->kitLabel());
+        $this->post(route('admin.events.races.kits.store', [$other, $race]), ['kit_type' => 'elite', 'label' => 'Elite', 'price' => 0])->assertNotFound();
+        $this->put(route('admin.events.races.kits.update', [$event, $race, $kit]), ['label' => 'New name', 'price' => 0])->assertSessionHasErrors();
+        $this->post(route('admin.events.races.kits.store', [$event, $race]), ['kit_type' => 'elite', 'label' => 'Elite', 'price' => 0])->assertSessionHasNoErrors();
+        $this->put(route('admin.events.races.kits.update', [$event, $race, $kit]), ['label' => 'New name', 'price' => 0])->assertSessionHasNoErrors();
+    }
+
     public function test_event_registration_and_email_settings_are_isolated(): void
     {
         $first = Event::create(['title' => 'One', 'slug' => 'one', 'event_year' => 2027]);

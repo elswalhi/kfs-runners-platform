@@ -15,7 +15,7 @@ class Registration extends Model
     use HasFactory;
 
     protected $fillable = [
-        'registration_code', 'bib_number', 'race_id', 'promo_code_id', 'promo_code', 'team_id', 'runner_account_id', 'kit_type',
+        'registration_code', 'bib_number', 'race_id', 'promo_code_id', 'promo_code', 'team_id', 'runner_account_id', 'kit_type', 'kit_label',
         'first_name', 'last_name', 'email', 'phone', 'birth_date', 'gender', 'id_number',
         'shirt_size', 'team_name', 'document_path', 'status', 'payment_status',
         'amount', 'discount_amount', 'original_amount', 'currency', 'notes', 'kit_collected_at', 'kit_collected_by',
@@ -66,6 +66,8 @@ class Registration extends Model
     }
 
     public function race(): BelongsTo { return $this->belongsTo(Race::class); }
+    public function kitPrice(): ?RaceKitPrice { $race = $this->race; return $race?->relationLoaded('kitPrices') ? $race->kitPrices->firstWhere('kit_type', $this->kit_type) : $race?->kitPrices()->where('kit_type', $this->kit_type)->first(); }
+    public function kitLabel(): string { return $this->kit_label ?: ($this->kitPrice()?->label ?: ucfirst((string) $this->kit_type) . ' Kit'); }
     public function runnerAccount(): BelongsTo { return $this->belongsTo(RunnerAccount::class); }
     public function promoCode(): BelongsTo { return $this->belongsTo(PromoCode::class); }
     public function team(): BelongsTo { return $this->belongsTo(Team::class); }

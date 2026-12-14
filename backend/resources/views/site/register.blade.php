@@ -120,11 +120,9 @@
                             <div class="form-section-heading section-heading-spaced"><span>♧</span><span>{{ __('Select your kit') }}</span></div>
                             <input type="hidden" name="kit" id="kit-value" value="{{ old('kit', request('kit', 'full')) }}">
                             <div class="kit-select-grid" id="kit-options">
-                                <button type="button" class="kit-select-card" data-kit="full"><span class="kit-check"><span class="radio-empty"></span></span><span class="kit-chip full">MOST COMPLETE</span><strong>{{ __('Full Kit') }}</strong><small>{{ __('The complete race-day experience') }}</small><ul><li>✓ {{ __('Finisher medal') }}</li><li>✓ {{ __('Official KFS Runners T-shirt') }}</li><li>✓ {{ __('Runner bag') }}</li><li>✓ {{ __('Race support and photographs') }}</li></ul><span class="kit-price" data-price-for="full">—</span></button>
-                                <button type="button" class="kit-select-card" data-kit="basic"><span class="kit-check"><span class="radio-empty"></span></span><span class="kit-chip basic">RACE ESSENTIALS</span><strong>{{ __('Basic Kit') }}</strong><small>{{ __('The essentials for your race') }}</small><ul><li>✓ {{ __('Finisher medal') }}</li><li>✓ {{ __('Certificate of participation') }}</li><li>✓ {{ __('Race support and photographs') }}</li></ul><span class="kit-price" data-price-for="basic">—</span></button>
                             </div>
 
-                            <div class="shirt-size-panel" id="shirt-size-panel"><div class="shirt-size-copy"><span>♧</span><div><b>{{ __('T-shirt size') }} <span>*</span></b><small>{{ __('Full Kit includes the official race T-shirt. Select your size.') }}</small></div></div><div class="shirt-size-options">
+                            <div class="shirt-size-panel" id="shirt-size-panel"><div class="shirt-size-copy"><span>♧</span><div><b>{{ __('T-shirt size') }} <span>*</span></b><small>{{ __('This kit includes a T-shirt. Select your size.') }}</small></div></div><div class="shirt-size-options">
                                 @foreach (['S','M','L','XL','XXL'] as $size)<button type="button" data-size="{{ $size }}" class="shirt-size-choice">{{ $size }}</button>@endforeach
                             </div><input type="hidden" name="shirtSize" id="shirt-size" value="{{ old('shirtSize') }}"><small class="field-hint" id="shirt-size-hint">{{ __('Please select a size to continue.') }}</small></div>
                         </div>
@@ -404,6 +402,7 @@
             'name' => $r->name,
             'distance' => $r->distance_label,
             'category_type' => $r->category_type,
+            'kits' => $r->kitPrices->map(fn ($kit) => ['code' => $kit->kit_type, 'label' => $kit->label ?: (ucfirst($kit->kit_type) . ' Kit'), 'requires_shirt' => $kit->needsShirt(), 'price' => ($event?->invitation_required || $event?->free_registration) ? 0 : (float) $kit->price])->values(),
             'full_available' => $r->kitPrices->contains('kit_type', 'full'),
             'basic_available' => $r->kitPrices->contains('kit_type', 'basic'),
             'full_price' => ($event?->invitation_required || $event?->free_registration) ? 0 : (float) ($r->kitPrices->firstWhere('kit_type', 'full')?->price ?? 0),
@@ -449,8 +448,10 @@
     function getTicketPrice(t) {
         const race = allRaces.find(r => r.slug === t.race) || allRaces[0];
         if (!race) return 0;
-        return t.kit === 'full' ? race.full_price : race.basic_price;
+        return race.kits.find(k => k.code === t.kit)?.price ?? 0;
     }
+    const selectedKit = t => (allRaces.find(r => r.slug === t.race)?.kits || []).find(k => k.code === t.kit);
+    const kitLabel = t => selectedKit(t)?.label || t.kit;
 
     function renderTickets() {
         const extraTicketsContainer = document.getElementById('extra-tickets-list');
@@ -501,11 +502,10 @@
                         <label style="font-size:10px; font-weight:800; color:#294b43; display:flex; flex-direction:column; gap:5px;">
                             {{ __('Select your kit') }} *
                             <select class="kfs-ticket-kit-select" data-ticket-id="${t.id}" style="height:38px; border:1px solid #dce6e0; border-radius:6px; padding:0 8px; font-size:11px; background:#fff;">
-                                <option value="full" ${t.kit === 'full' ? 'selected' : ''}>{{ __('Full Kit') }} (${price(race?.full_price)})</option>
-                                <option value="basic" ${t.kit === 'basic' ? 'selected' : ''}>{{ __('Basic Kit') }} (${price(race?.basic_price)})</option>
+                                ${(race?.kits || []).map(k => `<option value="${escapeHtml(k.code)}" ${t.kit === k.code ? 'selected' : ''}>${escapeHtml(k.label)} (${price(k.price)})</option>`).join('')}
                             </select>
                         </label>
-                        ${t.kit === 'full' ? `
+                        ${selectedKit(t)?.requires_shirt ? `
                             <label style="font-size:10px; font-weight:800; color:#294b43; display:flex; flex-direction:column; gap:5px;">
                                 {{ __('T-shirt size') }} *
                                 <select class="kfs-ticket-size-select" data-ticket-id="${t.id}" style="height:38px; border:1px solid #dce6e0; border-radius:6px; padding:0 8px; font-size:11px; background:#fff;">
@@ -540,7 +540,7 @@
 
                 section.innerHTML = `
                     <div class="kfs-attendee-header">
-                        <b class="kfs-attendee-title" style="font-size:12px;">{{ __('Runner') }} #${tNum} (${race.distance} · ${t.kit === 'full' ? '{{ __('Full Kit') }}' : '{{ __('Basic Kit') }}'})</b>
+                        <b class="kfs-attendee-title" style="font-size:12px;">{{ __('Runner') }} #${tNum} (${escapeHtml(race.distance)} · ${escapeHtml(kitLabel(t))})</b>
                         <div style="display:flex; align-items:center; gap:10px;">
                             <small style="color:#6b8278;">{{ __('Ticket') }} #${tNum}</small>
                             <button type="button" class="kfs-ticket-remove-btn" data-remove-ticket="${t.id}" title="{{ __('Remove ticket') }}">✕ {{ __('Remove ticket') }}</button>
@@ -630,6 +630,8 @@
                 const t = tickets.find(item => item.id === tid);
                 if (t) {
                     t.race = sel.value;
+                    t.kit = allRaces.find(r => r.slug === t.race)?.kits[0]?.code || '';
+                    t.shirtSize = '';
                     renderTickets();
                     render();
                 }
@@ -642,6 +644,7 @@
                 const t = tickets.find(item => item.id === tid);
                 if (t) {
                     t.kit = sel.value;
+                    t.shirtSize = '';
                     renderTickets();
                     render();
                 }
@@ -677,10 +680,8 @@
         const ticket1 = tickets[0];
         const race1 = allRaces.find(r => r.slug === ticket1.race) || allRaces[0];
         if (!race1) return;
-        if (invitationRequired && race1 && !race1[`${ticket1.kit}_available`]) {
-            ticket1.kit = race1.full_available ? 'full' : (race1.basic_available ? 'basic' : '');
-        }
-        const kitName1 = ticket1.kit === 'full' ? '{{ __('Full Kit') }}' : '{{ __('Basic Kit') }}';
+        tickets.forEach(t => { const r = allRaces.find(x => x.slug === t.race); if (!r?.kits.some(k => k.code === t.kit)) { t.kit = r?.kits[0]?.code || ''; t.shirtSize = ''; } });
+        const kitName1 = kitLabel(ticket1);
 
         // Synchronize hidden inputs for ticket 1
         raceInput.value = ticket1.race;
@@ -691,19 +692,13 @@
         document.querySelectorAll('#race-options .race-select-card').forEach(item => {
             item.classList.toggle('selected', item.dataset.race === ticket1.race);
         });
-        document.querySelectorAll('#kit-options .kit-select-card').forEach(item => {
-            if (invitationRequired) {
-                item.disabled = !race1?.[`${item.dataset.kit}_available`];
-                item.hidden = item.disabled;
-                item.style.display = item.disabled ? 'none' : '';
-            }
-            item.classList.toggle('selected', item.dataset.kit === ticket1.kit);
-        });
+        const kitOptions = document.getElementById('kit-options');
+        kitOptions.innerHTML = race1.kits.map(k => `<button type="button" class="kit-select-card ${k.code === ticket1.kit ? 'selected' : ''}" data-kit="${escapeHtml(k.code)}"><span class="kit-check"><span class="radio-empty"></span></span><strong>${escapeHtml(k.label)}</strong><span class="kit-price">${price(k.price)}</span></button>`).join('');
         document.querySelectorAll('#shirt-size-panel .shirt-size-choice').forEach(btn => {
             btn.classList.toggle('size-active', btn.dataset.size === ticket1.shirtSize);
         });
 
-        const full1 = ticket1.kit === 'full';
+        const full1 = !!selectedKit(ticket1)?.requires_shirt;
         document.getElementById('shirt-size-panel').hidden = !full1;
         document.getElementById('order-shirt-row').hidden = !full1;
         setText('order-shirt', ticket1.shirtSize || 'Not selected');
@@ -738,7 +733,7 @@
         setText('summary-distance', race1.distance);
         setText('summary-race', race1.name);
         setText('summary-kit', kitName1);
-        setText('summary-kit-subtitle', full1 ? '{{ __('The complete race-day experience') }}' : '{{ __('The essentials for your race') }}');
+        setText('summary-kit-subtitle', full1 ? '{{ __('T-shirt size required') }}' : '{{ __('Race kit') }}');
         setText('summary-price', formattedFinal);
         setText('order-distance', race1.distance);
         setText('order-distance-row', race1.distance);
@@ -753,8 +748,6 @@
         setText('dock-race-label', `${tickets.length} ${tickets.length === 1 ? 'Ticket' : 'Tickets'} · ${race1.distance}`);
         setText('dock-price-value', formattedFinal);
 
-        document.querySelectorAll('[data-price-for="full"]').forEach(el => el.textContent = price(race1.full_price));
-        document.querySelectorAll('[data-price-for="basic"]').forEach(el => el.textContent = price(race1.basic_price));
 
         // Submit button text
         setText('submit-btn-text', finalTotal === 0 ? '{{ __('Complete free registration') }}' : `{{ __('Proceed to pay for all runners') }} (${formattedFinal})`);
@@ -765,7 +758,7 @@
             reviewList.innerHTML = '';
             tickets.forEach((t, i) => {
                 const r = allRaces.find(item => item.slug === t.race) || allRaces[0];
-                const kName = t.kit === 'full' ? '{{ __('Full Kit') }}' : '{{ __('Basic Kit') }}';
+                const kName = escapeHtml(kitLabel(t));
                 const row = document.createElement('div');
                 row.className = 'kfs-order-item-row';
                 row.innerHTML = `
@@ -806,7 +799,7 @@
         tickets.push({
             id: newId,
             race: allRaces[0]?.slug,
-            kit: 'full',
+            kit: allRaces[0]?.kits[0]?.code || '',
             shirtSize: ''
         });
         renderTickets();
@@ -822,11 +815,11 @@
                 window.kfsToast?.(`Please select a race for Runner #${i + 1}`, 'error');
                 return false;
             }
-            if (invitationRequired && !t.kit) {
+            if (!selectedKit(t)) {
                 window.kfsToast?.(@js(__('No registration option is available for this race.')), 'error');
                 return false;
             }
-            if (t.kit === 'full' && !t.shirtSize) {
+            if (selectedKit(t)?.requires_shirt && !t.shirtSize) {
                 window.kfsToast?.(`Please select T-shirt size for Runner #${i + 1}`, 'error');
                 if (i === 0) {
                     document.getElementById('shirt-size-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -964,12 +957,14 @@
         });
     });
 
-    document.querySelectorAll('#kit-options .kit-select-card').forEach(item => {
-        item.addEventListener('click', () => {
+    document.getElementById('kit-options').addEventListener('click', event => {
+        const item = event.target.closest('.kit-select-card');
+        if (item) {
             tickets[0].kit = item.dataset.kit;
+            tickets[0].shirtSize = '';
             render();
             if (appliedPromo) validatePromo(appliedPromo.code);
-        });
+        }
     });
 
     document.querySelectorAll('#shirt-size-panel .shirt-size-choice').forEach(btn => {

@@ -38,7 +38,7 @@
                     @else
                         <tr><td style="padding:10px 0;border-bottom:1px solid #e7eee9;color:#718279;">{{ __('Race') }}</td><td style="padding:10px 0;border-bottom:1px solid #e7eee9;text-align:{{ $details['locale'] === 'ar' ? 'left' : 'right' }};font-weight:700;">{{ $details['race_name'] }}</td></tr>
                         <tr><td style="padding:10px 0;border-bottom:1px solid #e7eee9;color:#718279;">{{ __('Distance') }}</td><td style="padding:10px 0;border-bottom:1px solid #e7eee9;text-align:{{ $details['locale'] === 'ar' ? 'left' : 'right' }};font-weight:700;">{{ $details['distance'] }}</td></tr>
-                        <tr><td style="padding:10px 0;border-bottom:1px solid #e7eee9;color:#718279;">{{ __('Package') }}</td><td style="padding:10px 0;border-bottom:1px solid #e7eee9;text-align:{{ $details['locale'] === 'ar' ? 'left' : 'right' }};font-weight:700;">{{ $details['kit'] === 'full' ? __('Full Kit') : __('Basic Kit') }}@if($details['shirt_size']) ({{ __('Size') }}: {{ $details['shirt_size'] }})@endif</td></tr>
+                        <tr><td style="padding:10px 0;border-bottom:1px solid #e7eee9;color:#718279;">{{ __('Package') }}</td><td style="padding:10px 0;border-bottom:1px solid #e7eee9;text-align:{{ $details['locale'] === 'ar' ? 'left' : 'right' }};font-weight:700;">{{ $details['kit_label'] ?? ucfirst($details['kit']).' Kit' }}@if($details['shirt_size']) ({{ __('Size') }}: {{ $details['shirt_size'] }})@endif</td></tr>
                         @if ($details['team_name'])
                             <tr><td style="padding:10px 0;border-bottom:1px solid #e7eee9;color:#718279;">{{ __('Team') }}</td><td style="padding:10px 0;border-bottom:1px solid #e7eee9;text-align:{{ $details['locale'] === 'ar' ? 'left' : 'right' }};font-weight:700;">{{ $details['team_name'] }}</td></tr>
                         @endif
@@ -69,7 +69,7 @@
                     @foreach ($details['runners'] as $runner)
                         <div style="padding:12px 14px;margin-top:8px;background:#f5f8f6;border-radius:8px;font-size:13px;line-height:1.7;">
                             <strong>{{ $runner['name'] }}</strong> · {{ $runner['race_name'] }} ({{ $runner['distance'] }})<br>
-                            {{ $runner['kit'] === 'full' ? __('Full Kit') : __('Basic Kit') }}@if($runner['shirt_size']) · {{ __('Size') }}: {{ $runner['shirt_size'] }}@endif<br>
+                            {{ $runner['kit_label'] ?? ucfirst($runner['kit']).' Kit' }}@if($runner['shirt_size']) · {{ __('Size') }}: {{ $runner['shirt_size'] }}@endif<br>
                             @if ($runner['race_number'])
                                 {{ __('Race number') }}: <strong dir="ltr">#{{ $runner['race_number'] }}</strong>
                             @else

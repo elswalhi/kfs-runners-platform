@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Models\Event;
 use App\Models\EventPhoto;
 use App\Models\Race;
+use App\Models\RaceKitPrice;
 use App\Models\AppSetting;
 use App\Services\QrCodeService;
 use App\Services\GoogleDriveService;
@@ -16,6 +17,27 @@ use Illuminate\Validation\Rule;
 
 class AdminEventController
 {
+    public function storeKit(Request $request, Event $event, Race $race)
+    {
+        abort_unless($race->event_id === $event->id, 404);
+        $data = $request->validate(['kit_type' => ['required', 'alpha_dash', 'max:20', Rule::unique('race_kit_prices', 'kit_type')->where('race_id', $race->id)], 'label' => ['required', 'string', 'max:100'], 'price' => ['required', 'numeric', ($event->free_registration || $event->invitation_required) ? 'min:0' : 'gt:1', 'max:1000000'], 'requires_shirt' => ['nullable', 'boolean']]);
+        $race->kitPrices()->create([...$data, 'currency' => 'EGP', 'is_active' => true, 'requires_shirt' => $request->boolean('requires_shirt')]);
+        return back()->with('success', __('Kit added.'));
+    }
+
+    public function updateKit(Request $request, Event $event, Race $race, RaceKitPrice $kit)
+    {
+        abort_unless($race->event_id === $event->id && $kit->race_id === $race->id, 404);
+        $data = $request->validate(['label' => ['required', 'string', 'max:100'], 'price' => ['required', 'numeric', ($event->free_registration || $event->invitation_required) ? 'min:0' : 'gt:1', 'max:1000000'], 'is_active' => ['nullable', 'boolean'], 'requires_shirt' => ['nullable', 'boolean']]);
+        DB::transaction(function () use ($race, $kit, $data, $request) {
+            $lockedRace = Race::query()->whereKey($race->id)->lockForUpdate()->firstOrFail();
+            $lockedKit = $lockedRace->kitPrices()->whereKey($kit->id)->lockForUpdate()->firstOrFail();
+            if ($lockedRace->is_active && $lockedKit->is_active && ! $request->boolean('is_active') && ! $lockedRace->kitPrices()->where('is_active', true)->whereKeyNot($kit->id)->exists()) throw \Illuminate\Validation\ValidationException::withMessages(['kit' => __('An active distance needs at least one active kit.')]);
+            $race->registrations()->where('kit_type', $kit->kit_type)->whereNull('kit_label')->update(['kit_label' => $kit->label ?: ucfirst($kit->kit_type) . ' Kit']);
+            $lockedKit->update([...$data, 'is_active' => $request->boolean('is_active'), 'requires_shirt' => $request->boolean('requires_shirt')]);
+        });
+        return back()->with('success', __('Kit saved.'));
+    }
     public function switchEvent(Request $request)
     {
         $data = $request->validate(['event' => ['required', 'integer', 'exists:events,id']]);
@@ -140,10 +162,11 @@ class AdminEventController
             'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['required', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
-            'basic_price' => ['required', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'full_price' => ['nullable', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['nullable', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
         ]);
 
+        if ($request->boolean('is_active', true) && ! isset($data['full_price']) && ! isset($data['basic_price'])) return back()->withErrors(['kit' => __('Add at least one kit price or leave the distance inactive.')])->withInput();
         DB::transaction(function () use ($event, $data, $request) {
             $race = $event->races()->create([
                 'name' => trim($data['name']),
@@ -156,7 +179,8 @@ class AdminEventController
                 'next_bib_number' => $data['bib_number_start'],
             ]);
 
-            foreach (['full' => $data['full_price'], 'basic' => $data['basic_price']] as $kit => $price) {
+            foreach (['full' => $data['full_price'] ?? null, 'basic' => $data['basic_price'] ?? null] as $kit => $price) {
+                if ($price === null) continue;
                 $race->kitPrices()->create(['kit_type' => $kit, 'price' => $price, 'currency' => 'EGP', 'is_active' => true]);
             }
         });
@@ -174,14 +198,14 @@ class AdminEventController
             'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'sort_order' => ['required', 'integer', 'min:0', 'max:10000'],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['required', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
-            'basic_price' => ['required', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'full_price' => ['nullable', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['nullable', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
         ]);
 
         DB::transaction(function () use ($race, $data, $request) {
             $activeKitTypes = $race->kitPrices()->where('is_active', true)->pluck('kit_type')->unique();
-            if ($request->boolean('is_active') && (! $activeKitTypes->contains('full') || ! $activeKitTypes->contains('basic'))) {
-                abort(422, __('An active race needs active Full and Basic prices.'));
+            if ($request->boolean('is_active') && $activeKitTypes->isEmpty()) {
+                abort(422, __('An active race needs at least one active kit.'));
             }
 
             $nextBibNumber = max((int) $race->next_bib_number, (int) $data['bib_number_start'], (int) $race->registrations()->max('bib_number') + 1);
@@ -194,9 +218,6 @@ class AdminEventController
                 'next_bib_number' => $nextBibNumber,
             ]);
 
-            foreach (['full' => $data['full_price'], 'basic' => $data['basic_price']] as $kit => $price) {
-                $race->kitPrices()->updateOrCreate(['kit_type' => $kit], ['price' => $price, 'currency' => 'EGP', 'is_active' => true]);
-            }
         });
 
         return back()->with('success', __('Event race settings saved.'));
@@ -230,8 +251,8 @@ class AdminEventController
             'race_name' => ['required', 'string', 'max:120'], 'race_slug' => ['required', 'alpha_dash', 'max:120'],
             'distance_label' => ['required', 'string', 'max:40'], 'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['required', 'numeric', ($request->boolean('invitation_required') || $request->boolean('free_registration')) ? 'min:0' : 'gt:1', 'max:1000000'],
-            'basic_price' => ['required', 'numeric', ($request->boolean('invitation_required') || $request->boolean('free_registration')) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'full_price' => ['nullable', 'required_without:basic_price', 'numeric', ($request->boolean('invitation_required') || $request->boolean('free_registration')) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['nullable', 'required_without:full_price', 'numeric', ($request->boolean('invitation_required') || $request->boolean('free_registration')) ? 'min:0' : 'gt:1', 'max:1000000'],
             'qr_fields' => ['required', 'array', 'min:1'], 'qr_fields.*' => ['required', Rule::in(array_keys(QrCodeService::runnerFields()))],
         ]) : null;
         $photos = $data['photos'] ?? [];
@@ -260,7 +281,7 @@ class AdminEventController
             $event = Event::query()->create($data);
             if ($wizard) {
                 $race = $event->races()->create(['name' => trim($wizard['race_name']), 'slug' => strtolower($wizard['race_slug']), 'distance_label' => trim($wizard['distance_label']), 'category_type' => $wizard['category_type'], 'sort_order' => 0, 'is_active' => true, 'bib_number_start' => $wizard['bib_number_start'], 'next_bib_number' => $wizard['bib_number_start']]);
-                foreach (['full' => $wizard['full_price'], 'basic' => $wizard['basic_price']] as $kit => $price) $race->kitPrices()->create(['kit_type' => $kit, 'price' => $price, 'currency' => 'EGP', 'is_active' => true]);
+                foreach (['full' => $wizard['full_price'] ?? null, 'basic' => $wizard['basic_price'] ?? null] as $kit => $price) if ($price !== null) $race->kitPrices()->create(['kit_type' => $kit, 'price' => $price, 'currency' => 'EGP', 'is_active' => true]);
             }
             return $event;
         });

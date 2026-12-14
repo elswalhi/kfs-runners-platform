@@ -55,8 +55,9 @@ class QrCodeService
             $selectedFields = self::DEFAULT_RUNNER_FIELDS;
         }
 
-        $isFullKit = str_contains(strtolower((string) $registration->kit_type), 'full');
-        $kitLabel = $isFullKit ? 'Full Kit' : 'Basic Kit';
+        $kitPrice = $registration->kitPrice();
+        $isFullKit = filled($registration->shirt_size) || ($kitPrice?->needsShirt() ?? ($registration->kit_type === 'full'));
+        $kitLabel = $registration->kitLabel();
 
         $values = [
             'event_name' => 'EVENT: ' . ($event?->translated('title') ?? 'KFS RUNNERS MARATHON'),

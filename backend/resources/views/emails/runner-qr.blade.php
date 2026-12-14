@@ -29,7 +29,7 @@
                     @if (! empty($details['event']))<div><span style="color:#718279;">{{ __('Event') }}:</span> <strong>{{ $details['event'] }}</strong></div>@endif
                     <div><span style="color:#718279;">{{ __('Race') }}:</span> <strong>{{ $details['race'] }}</strong></div>
                     <div><span style="color:#718279;">{{ __('Distance') }}:</span> <strong>{{ $details['distance'] }}</strong></div>
-                    <div><span style="color:#718279;">{{ __('Package') }}:</span> <strong>{{ $details['kit'] === 'full' ? __('Full Kit') : __('Basic Kit') }}@if($details['shirt_size']) ({{ __('Size') }}: {{ $details['shirt_size'] }})@endif</strong></div>
+                    <div><span style="color:#718279;">{{ __('Package') }}:</span> <strong>{{ $details['kit_label'] ?? ucfirst($details['kit']).' Kit' }}@if($details['shirt_size']) ({{ __('Size') }}: {{ $details['shirt_size'] }})@endif</strong></div>
                     @if ($details['team'])
                         <div><span style="color:#718279;">{{ __('Team') }}:</span> <strong>{{ $details['team'] }}</strong></div>
                     @endif

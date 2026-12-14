@@ -76,8 +76,7 @@
                                 @endif
                             </p>
                             <div class="kfs-event-price-list">
-                                @if ($fullPrice)<span>{{ __('Full Kit') }} <b>{{ $fullPrice->currency }} {{ number_format((($currentEvent?->free_registration || $currentEvent?->invitation_required) ? 0 : (float) $fullPrice->price), 0) }}</b></span>@endif
-                                @if ($basicPrice)<span>{{ __('Basic Kit') }} <b>{{ $basicPrice->currency }} {{ number_format((($currentEvent?->free_registration || $currentEvent?->invitation_required) ? 0 : (float) $basicPrice->price), 0) }}</b></span>@endif
+                                @foreach ($race->kitPrices as $kit)<span>{{ $kit->label ?: ucfirst($kit->kit_type) . ' Kit' }} <b>{{ $kit->currency }} {{ number_format((($currentEvent?->free_registration || $currentEvent?->invitation_required) ? 0 : (float) $kit->price), 0) }}</b></span>@endforeach
                             </div>
                             <a class="kfs-event-race-link" href="{{ route('register', ['race' => $race->slug]) }}" aria-label="{{ __('Register for the :race marathon', ['race' => $race->name]) }}">{{ __('Register for this race') }} <span aria-hidden="true">→</span></a>
                         </div>
@@ -94,11 +93,12 @@
             <div>
                 <p class="kfs-event-kicker"><span></span>{{ __('RACE DAY, YOUR WAY') }}</p>
                 <h2 id="event-kits-title">{{ __('CHOOSE YOUR') }}<br><span>{{ __('RACE KIT.') }}</span></h2>
-                <p>{{ __('Both packages include race support. Pick the experience that works for you.') }}</p>
+                <p>{{ __('Choose a kit available for your distance.') }}</p>
             </div>
             <div class="kfs-event-kit-grid">
-                <a href="{{ route('register', ['kit' => 'full']) }}" aria-label="{{ __('Register with the Full Kit') }}"><span class="kfs-event-kit-label">{{ __('THE COMPLETE EXPERIENCE') }}</span><h3>{{ __('Full Kit') }}</h3><ul><li>{{ __('Finisher medal') }}</li><li>{{ __('Official KFS Runners T-shirt') }}</li><li>{{ __('Runner bag') }}</li><li>{{ __('Participation certificate') }}</li><li>{{ __('Race support and photographs') }}</li></ul><span class="kfs-event-kit-cta">{{ __('Choose Full Kit') }} <span aria-hidden="true">→</span></span></a>
-                <a href="{{ route('register', ['kit' => 'basic']) }}" aria-label="{{ __('Register with the Basic Kit') }}"><span class="kfs-event-kit-label">{{ __('THE ESSENTIALS') }}</span><h3>{{ __('Basic Kit') }}</h3><ul><li>{{ __('Finisher medal') }}</li><li>{{ __('Participation certificate') }}</li><li>{{ __('Race support and photographs') }}</li></ul><span class="kfs-event-kit-cta">{{ __('Choose Basic Kit') }} <span aria-hidden="true">→</span></span></a>
+                @foreach($races as $race) @foreach($race->kitPrices as $kit)
+                <a href="{{ route('register', ['race' => $race->slug, 'kit' => $kit->kit_type]) }}"><span class="kfs-event-kit-label">{{ $race->distance_label }}</span><h3>{{ $kit->label ?: ucfirst($kit->kit_type) . ' Kit' }}</h3><span class="kfs-event-kit-cta">{{ __('Choose kit') }} →</span></a>
+                @endforeach @endforeach
             </div>
         </div>
     </section>

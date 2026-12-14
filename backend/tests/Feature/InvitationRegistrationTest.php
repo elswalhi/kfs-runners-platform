@@ -15,6 +15,63 @@ class InvitationRegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_custom_paid_kit_callback_assigns_bib_and_sends_correct_qr(): void
+    {
+        [$event, $race] = $this->eventAndRace();
+        $event->update(['invitation_required' => false, 'free_registration' => false, 'payments_enabled' => true]);
+        $race->kitPrices()->delete();
+        $race->kitPrices()->create(['kit_type' => 'elite', 'label' => 'Elite Package', 'requires_shirt' => false, 'price' => 275, 'currency' => 'EGP', 'is_active' => true]);
+        config(['easykash.api_key' => 'test-key', 'easykash.hmac_secret' => 'test-secret']);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['redirectUrl' => 'https://easykash.net/pay/test'], 200)]);
+        \Illuminate\Support\Facades\Mail::fake();
+        $payload = $this->payload($event->slug); $payload['kit'] = 'elite';
+        $this->postJson('/api/registrations', $payload)->assertCreated()->assertJsonPath('data.amount', 275)->assertJsonPath('data.payment_status', 'pending');
+        $registration = Registration::where('email', 'runner@example.test')->firstOrFail();
+        $this->assertNull($registration->bib_number);
+        $callback = ['ProductCode' => 'race', 'Amount' => '275.00', 'ProductType' => 'race', 'PaymentMethod' => 'card', 'status' => 'PAID', 'easykashRef' => 'gateway-ref', 'customerReference' => $registration->registration_code];
+        $callback['signatureHash'] = hash_hmac('sha512', implode('', $callback), 'test-secret');
+        $this->postJson('/api/payments/easykash/callback', $callback)->assertOk();
+        $registration->refresh();
+        $this->assertSame('paid', $registration->payment_status);
+        $this->assertNotNull($registration->bib_number);
+        $this->assertStringContainsString('KIT: Elite Package', \App\Services\QrCodeService::buildRunnerPayload($registration));
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RegistrationDetailsMail::class, fn ($mail) => $mail->details['kit_label'] === 'Elite Package');
+    }
+
+    public function test_custom_kit_registration_preserves_shirt_qr_and_confirmation(): void
+    {
+        [$event, $race] = $this->eventAndRace();
+        $event->update(['invitation_required' => false, 'free_registration' => true]);
+        $race->kitPrices()->delete();
+        $race->kitPrices()->create(['kit_type' => 'premium', 'label' => 'Premium Pack', 'requires_shirt' => true, 'price' => 350, 'currency' => 'EGP', 'is_active' => true]);
+        $payload = $this->payload($event->slug); $payload['kit'] = 'premium';
+        $this->postJson('/api/registrations', $payload)->assertUnprocessable();
+        $payload['shirtSize'] = 'L';
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->postJson('/api/registrations', $payload)->assertCreated()->assertJsonPath('data.amount', 0);
+        $registration = Registration::where('email', 'runner@example.test')->firstOrFail();
+        $this->assertSame('L', $registration->shirt_size);
+        $this->assertStringContainsString('KIT: Premium Pack', \App\Services\QrCodeService::buildRunnerPayload($registration));
+        $this->assertStringContainsString('T-SHIRT SIZE: L', \App\Services\QrCodeService::buildRunnerPayload($registration));
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RegistrationDetailsMail::class, fn ($mail) => $mail->details['kit_label'] === 'Premium Pack');
+    }
+
+    public function test_custom_kit_for_group_rejects_unavailable_choice_and_preserves_sizes(): void
+    {
+        [$event, $race] = $this->eventAndRace();
+        $event->update(['invitation_required' => false, 'free_registration' => true]);
+        $race->kitPrices()->delete();
+        $race->kitPrices()->create(['kit_type' => 'premium', 'label' => 'Premium Pack', 'requires_shirt' => true, 'price' => 350, 'currency' => 'EGP', 'is_active' => true]);
+        $runner = ['firstName' => 'Test', 'lastName' => 'Runner', 'birthDate' => '1990-01-01', 'gender' => 'male', 'idNumber' => '123456789', 'race' => 'invite-run', 'kit' => 'premium', 'shirtSize' => 'XL'];
+        $payload = ['event' => $event->slug, 'buyerFirstName' => 'Buyer', 'buyerLastName' => 'Runner', 'buyerEmail' => 'buyer@example.test', 'buyerPhone' => '01012345678', 'runners' => [$runner, $runner], 'terms' => 1];
+        $invalid = $payload; $invalid['runners'][1]['kit'] = 'basic';
+        $this->postJson('/api/registrations', $invalid)->assertUnprocessable();
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->postJson('/api/registrations', $payload)->assertCreated();
+        $this->assertSame(2, Registration::where('kit_type', 'premium')->where('shirt_size', 'XL')->count());
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RegistrationDetailsMail::class, fn ($mail) => count($mail->details['qr_codes']) === 2 && $mail->details['runners'][0]['kit_label'] === 'Premium Pack');
+    }
+
     public function test_open_free_event_respects_event_fields_and_does_not_require_invitation(): void
     {
         [$event] = $this->eventAndRace();

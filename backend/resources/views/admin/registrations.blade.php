@@ -155,7 +155,7 @@
                         </td>
                         <td>
                             <div style="font-weight: 700; font-size: 13px; color: var(--st-text-primary);">
-                                {{ ucfirst($item->kit_type) }}
+                                {{ $item->kitLabel() }}
                                 @if($item->shirt_size)
                                     <span style="display: inline-block; padding: 1px 6px; background: #f1f5f9; border-radius: 4px; font-size: 10px; color: #475569; margin-left: 4px;">{{ $item->shirt_size }}</span>
                                 @endif
