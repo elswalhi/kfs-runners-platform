@@ -10,6 +10,7 @@
 @php
     $registerHeroImage = \App\Support\SiteMedia::url('register', 'hero', asset('images/kfs-runners-hero.png'));
     $registerHeroVideo = \App\Support\SiteMedia::videoUrl('register');
+    $requiredRunnerFields = $event?->requiredRegistrationFields() ?? ['birthDate', 'gender', 'idNumber'];
 @endphp
 <main class="register-page">
     <section class="register-hero" data-hero-section><div class="register-hero-bg" style="background-image: linear-gradient(90deg,rgba(3,35,30,.94) 0%,rgba(3,35,30,.75) 55%,rgba(3,35,30,.45) 100%), url('{{ $registerHeroImage }}')" aria-hidden="true"></div>
@@ -110,7 +111,7 @@
                                         $full = $race->kitPrices->firstWhere('kit_type', 'full');
                                         $basic = $race->kitPrices->firstWhere('kit_type', 'basic');
                                     @endphp
-                                    <button type="button" class="race-select-card" data-race="{{ $race->slug }}" data-name="{{ $race->name }}" data-distance="{{ $race->distance_label }}" data-full="{{ $event?->invitation_required ? 0 : ($full?->price ?? '') }}" data-basic="{{ $event?->invitation_required ? 0 : ($basic?->price ?? '') }}">
+                                    <button type="button" class="race-select-card" data-race="{{ $race->slug }}" data-name="{{ $race->name }}" data-distance="{{ $race->distance_label }}" data-full="{{ ($event?->invitation_required || $event?->free_registration) ? 0 : ($full?->price ?? '') }}" data-basic="{{ ($event?->invitation_required || $event?->free_registration) ? 0 : ($basic?->price ?? '') }}">
                                         <span class="race-select-check"><span class="radio-empty"></span></span><span class="select-distance">{{ $race->distance_label }}</span><strong>{{ $race->name }}</strong><small>{{ $race->category_type === 'family' ? __('Bring your family and enjoy the race together.') : ($race->category_type === 'para' ? __('An inclusive race experience made for every runner.') : __('A challenge for every pace and every goal.')) }}</small>
                                     </button>
                                 @endforeach
@@ -197,16 +198,16 @@
                                     </div>
                                     <small class="kfs-field-hint" id="phone-validation-hint" data-default="{{ __('Use an Egyptian mobile number. Local and +20 formats are accepted.') }}">{{ __('Use an Egyptian mobile number. Local and +20 formats are accepted.') }}</small>
                                 </label>
-                                <label>{{ __('Date of birth') }} <b>*</b>
+                                <label>{{ __('Date of birth') }} @if(in_array('birthDate', $requiredRunnerFields))<b>*</b>@endif
                                     <div class="kfs-field-wrap">
-                                        <input required type="date" name="birthDate" id="input-birthDate" max="{{ now()->subDay()->toDateString() }}" value="{{ old('birthDate') }}">
+                                        <input @required(in_array('birthDate', $requiredRunnerFields)) type="date" name="birthDate" id="input-birthDate" max="{{ now()->subDay()->toDateString() }}" value="{{ old('birthDate') }}">
                                         <span class="kfs-validation-badge">✓</span>
                                     </div>
                                 </label>
-                                <label>{{ __('Gender') }} <b>*</b>
+                                <label>{{ __('Gender') }} @if(in_array('gender', $requiredRunnerFields))<b>*</b>@endif
                                     <div class="kfs-field-wrap">
                                         <span class="select-wrap">
-                                            <select required name="gender" id="input-gender">
+                                            <select @required(in_array('gender', $requiredRunnerFields)) name="gender" id="input-gender">
                                                 <option value="">{{ __('Choose gender') }}</option>
                                                 <option value="male" @selected(old('gender') === 'male')>{{ __('Male') }}</option>
                                                 <option value="female" @selected(old('gender') === 'female')>{{ __('Female') }}</option>
@@ -216,9 +217,9 @@
                                         <span class="kfs-validation-badge">✓</span>
                                     </div>
                                 </label>
-                                <label class="full-span">{{ __('ID / Passport number') }} <b>*</b>
+                                <label class="full-span">{{ __('ID / Passport number') }} @if(in_array('idNumber', $requiredRunnerFields))<b>*</b>@endif
                                     <div class="kfs-field-wrap">
-                                        <input required name="idNumber" id="input-idNumber" value="{{ old('idNumber') }}" placeholder="{{ __('ID / Passport number') }}">
+                                        <input @required(in_array('idNumber', $requiredRunnerFields)) name="idNumber" id="input-idNumber" value="{{ old('idNumber') }}" placeholder="{{ __('ID / Passport number') }}">
                                         <span class="kfs-validation-badge">✓</span>
                                     </div>
                                 </label>
@@ -405,8 +406,8 @@
             'category_type' => $r->category_type,
             'full_available' => $r->kitPrices->contains('kit_type', 'full'),
             'basic_available' => $r->kitPrices->contains('kit_type', 'basic'),
-            'full_price' => $event?->invitation_required ? 0 : (float) ($r->kitPrices->firstWhere('kit_type', 'full')?->price ?? 0),
-            'basic_price' => $event?->invitation_required ? 0 : (float) ($r->kitPrices->firstWhere('kit_type', 'basic')?->price ?? 0),
+            'full_price' => ($event?->invitation_required || $event?->free_registration) ? 0 : (float) ($r->kitPrices->firstWhere('kit_type', 'full')?->price ?? 0),
+            'basic_price' => ($event?->invitation_required || $event?->free_registration) ? 0 : (float) ($r->kitPrices->firstWhere('kit_type', 'basic')?->price ?? 0),
         ];
     })->values();
 @endphp
@@ -414,6 +415,7 @@
 (() => {
     const allRaces = @json($racesPayload);
     const invitationRequired = @json((bool) $event?->invitation_required);
+    const requiredRunnerFields = @json($requiredRunnerFields);
 
     // Multi-ticket Cart State (EasyKash model)
     let tickets = [
@@ -557,16 +559,16 @@
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label>{{ __('Date of birth') }} <b>*</b>
+                        <label>{{ __('Date of birth') }} ${requiredRunnerFields.includes('birthDate') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
-                                <input required type="date" name="runners[${idx + 1}][birthDate]" id="input-birthDate-${tNum}" max="{{ now()->subDay()->toDateString() }}" value="${escapeHtml(valDob)}">
+                                <input ${requiredRunnerFields.includes('birthDate') ? 'required' : ''} type="date" name="runners[${idx + 1}][birthDate]" id="input-birthDate-${tNum}" max="{{ now()->subDay()->toDateString() }}" value="${escapeHtml(valDob)}">
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label>{{ __('Gender') }} <b>*</b>
+                        <label>{{ __('Gender') }} ${requiredRunnerFields.includes('gender') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
                                 <span class="select-wrap">
-                                    <select required name="runners[${idx + 1}][gender]" id="input-gender-${tNum}">
+                                    <select ${requiredRunnerFields.includes('gender') ? 'required' : ''} name="runners[${idx + 1}][gender]" id="input-gender-${tNum}">
                                         <option value="">{{ __('Choose gender') }}</option>
                                         <option value="male" ${valGender === 'male' ? 'selected' : ''}>{{ __('Male') }}</option>
                                         <option value="female" ${valGender === 'female' ? 'selected' : ''}>{{ __('Female') }}</option>
@@ -576,9 +578,9 @@
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label class="full-span">{{ __('ID / Passport number') }} <b>*</b>
+                        <label class="full-span">{{ __('ID / Passport number') }} ${requiredRunnerFields.includes('idNumber') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
-                                <input required name="runners[${idx + 1}][idNumber]" id="input-idNumber-${tNum}" placeholder="{{ __('ID / Passport number') }}" value="${escapeHtml(valId)}">
+                                <input ${requiredRunnerFields.includes('idNumber') ? 'required' : ''} name="runners[${idx + 1}][idNumber]" id="input-idNumber-${tNum}" placeholder="{{ __('ID / Passport number') }}" value="${escapeHtml(valId)}">
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
@@ -860,12 +862,12 @@
 
             runnerFields.push(
                 { id: `input-birthDate${pfx}`, valid: el => {
-                    if (!el || !el.value) return false;
+                    if (!el || !el.value) return !requiredRunnerFields.includes('birthDate');
                     const d = new Date(el.value);
                     return !isNaN(d.getTime()) && d < new Date();
                 }},
-                { id: `input-gender${pfx}`, valid: el => el && !!el.value },
-                { id: `input-idNumber${pfx}`, valid: el => el && el.value.trim().length >= 4 }
+                { id: `input-gender${pfx}`, valid: el => el && (!!el.value || !requiredRunnerFields.includes('gender')) },
+                { id: `input-idNumber${pfx}`, valid: el => el && (el.value.trim().length >= 4 || (!el.value.trim() && !requiredRunnerFields.includes('idNumber'))) }
             );
 
             for (const item of runnerFields) {

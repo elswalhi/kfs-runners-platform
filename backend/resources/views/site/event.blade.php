@@ -76,8 +76,8 @@
                                 @endif
                             </p>
                             <div class="kfs-event-price-list">
-                                @if ($fullPrice)<span>{{ __('Full Kit') }} <b>{{ $fullPrice->currency }} {{ number_format((float) $fullPrice->price, 0) }}</b></span>@endif
-                                @if ($basicPrice)<span>{{ __('Basic Kit') }} <b>{{ $basicPrice->currency }} {{ number_format((float) $basicPrice->price, 0) }}</b></span>@endif
+                                @if ($fullPrice)<span>{{ __('Full Kit') }} <b>{{ $fullPrice->currency }} {{ number_format((($currentEvent?->free_registration || $currentEvent?->invitation_required) ? 0 : (float) $fullPrice->price), 0) }}</b></span>@endif
+                                @if ($basicPrice)<span>{{ __('Basic Kit') }} <b>{{ $basicPrice->currency }} {{ number_format((($currentEvent?->free_registration || $currentEvent?->invitation_required) ? 0 : (float) $basicPrice->price), 0) }}</b></span>@endif
                             </div>
                             <a class="kfs-event-race-link" href="{{ route('register', ['race' => $race->slug]) }}" aria-label="{{ __('Register for the :race marathon', ['race' => $race->name]) }}">{{ __('Register for this race') }} <span aria-hidden="true">→</span></a>
                         </div>

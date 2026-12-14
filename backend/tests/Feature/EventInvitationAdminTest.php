@@ -13,6 +13,20 @@ class EventInvitationAdminTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_event_registration_and_email_settings_are_isolated(): void
+    {
+        $first = Event::create(['title' => 'One', 'slug' => 'one', 'event_year' => 2027]);
+        $other = Event::create(['title' => 'Two', 'slug' => 'two', 'event_year' => 2027]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->put(route('admin.events.settings.update', $first), ['free_registration' => 1, 'registration_fields_present' => 1, 'registration_fields' => ['gender'], 'confirmation_subject' => 'Event one', 'confirmation_message' => 'Meet at 8'])->assertSessionHasNoErrors();
+        $this->assertTrue($first->fresh()->free_registration);
+        $this->assertSame(['gender'], $first->fresh()->requiredRegistrationFields());
+        $this->assertSame('Meet at 8', $first->fresh()->confirmation_message);
+        $this->assertFalse($other->fresh()->free_registration);
+        $this->assertSame(['birthDate', 'gender', 'idNumber'], $other->fresh()->requiredRegistrationFields());
+        $this->put(route('admin.events.settings.update', $first), ['registration_fields_present' => 1])->assertSessionHasNoErrors();
+        $this->assertSame([], $first->fresh()->requiredRegistrationFields());
+    }
+
     public function test_admin_can_create_new_staff_roles_and_event_manager_requires_assignment(): void
     {
         $event = Event::create(['title' => 'Assigned', 'slug' => 'assigned-role', 'event_year' => 2027]);
@@ -39,14 +53,14 @@ class EventInvitationAdminTest extends TestCase
     public function test_event_creation_wizard_saves_distance_prices_and_qr_together(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $data = ['wizard' => 1, 'title' => 'Wizard race', 'slug' => 'wizard-race', 'event_year' => 2027, 'is_current' => 1, 'registration_enabled' => 1, 'invitation_required' => 1, 'race_name' => 'Five', 'race_slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500, 'full_price' => 0, 'basic_price' => 0, 'qr_fields' => ['race_number', 'runner_name']];
+        $data = ['wizard' => 1, 'title' => 'Wizard race', 'slug' => 'wizard-race', 'event_year' => 2027, 'is_current' => 1, 'registration_enabled' => 1, 'registration_mode' => 'invitation', 'race_name' => 'Five', 'race_slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500, 'full_price' => 0, 'basic_price' => 0, 'qr_fields' => ['race_number', 'runner_name']];
         $this->post(route('admin.events.store'), $data)->assertSessionHasNoErrors()->assertRedirect();
         $event = Event::where('slug', 'wizard-race')->firstOrFail();
         $this->assertSame(['race_number', 'runner_name'], $event->qr_fields);
         $race = $event->races()->firstOrFail();
         $this->assertSame(500, $race->next_bib_number);
         $this->assertSame(2, $race->kitPrices()->where('price', 0)->count());
-        $data['slug'] = 'invalid-paid'; $data['invitation_required'] = 0;
+        $data['slug'] = 'invalid-paid'; $data['registration_mode'] = 'paid';
         $this->post(route('admin.events.store'), $data)->assertSessionHasErrors(['full_price', 'basic_price']);
         $this->assertDatabaseMissing('events', ['slug' => 'invalid-paid']);
     }

@@ -72,6 +72,7 @@ class AdminEventController
 
     public function updateSettings(Request $request, Event $event)
     {
+        if ($request->boolean('registration_fields_present')) $request->merge(['registration_fields' => $request->input('registration_fields', [])]);
         $qrFields = QrCodeService::runnerFields();
         $data = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:180'],
@@ -84,6 +85,11 @@ class AdminEventController
             'summary_ar' => ['sometimes', 'nullable', 'string', 'max:280'],
             'registration_enabled' => ['sometimes', 'boolean'],
             'invitation_required' => ['sometimes', 'boolean'],
+            'free_registration' => ['sometimes', 'boolean'],
+            'registration_fields' => ['sometimes', 'array'],
+            'registration_fields.*' => ['string', Rule::in(['birthDate', 'gender', 'idNumber'])],
+            'confirmation_subject' => ['sometimes', 'nullable', 'string', 'max:190'],
+            'confirmation_message' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'payments_enabled' => ['sometimes', 'boolean'],
             'countdown_enabled' => ['sometimes', 'boolean'],
             'is_current' => ['sometimes', 'boolean'],
@@ -94,11 +100,12 @@ class AdminEventController
         ]);
 
         $isCurrent = array_key_exists('is_current', $data) ? $request->boolean('is_current') : $event->is_current;
+        if ($request->boolean('invitation_required', $event->invitation_required) && $request->boolean('free_registration', $event->free_registration)) return back()->withErrors(['free_registration' => __('Choose either open free registration or invitation-only registration.')])->withInput();
         $registrationEnabled = array_key_exists('registration_enabled', $data) ? $request->boolean('registration_enabled') : $event->registration_enabled;
         if (array_key_exists('is_default', $data) && $request->boolean('is_default') && (! $isCurrent || ! $registrationEnabled)) {
             return back()->withErrors(['is_default' => __('The default event must be current and accept registrations.')])->withInput();
         }
-        if ($event->invitation_required && array_key_exists('invitation_required', $data) && ! $request->boolean('invitation_required')
+        if (($event->invitation_required || $event->free_registration) && (($request->has('invitation_required') && ! $request->boolean('invitation_required')) || ($request->has('free_registration') && ! $request->boolean('free_registration'))) && ! $request->boolean('invitation_required', $event->invitation_required) && ! $request->boolean('free_registration', $event->free_registration)
             && $event->races()->where('is_active', true)->whereHas('kitPrices', fn ($query) => $query->where('is_active', true)->where('price', '<=', 1))->exists()) {
             return back()->withErrors(['invitation_required' => __('Set active race prices above 1 EGP before disabling invitations.')])->withInput();
         }
@@ -109,7 +116,7 @@ class AdminEventController
             }
 
             $updates = collect($data)->except(['qr_fields'])->all();
-            foreach (['registration_enabled', 'invitation_required', 'payments_enabled', 'countdown_enabled', 'is_current', 'is_published', 'is_default'] as $booleanField) {
+            foreach (['registration_enabled', 'invitation_required', 'free_registration', 'payments_enabled', 'countdown_enabled', 'is_current', 'is_published', 'is_default'] as $booleanField) {
                 if (array_key_exists($booleanField, $data)) {
                     $updates[$booleanField] = $request->boolean($booleanField);
                 }
@@ -133,8 +140,8 @@ class AdminEventController
             'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['required', 'numeric', $event->invitation_required ? 'min:0' : 'gt:1', 'max:1000000'],
-            'basic_price' => ['required', 'numeric', $event->invitation_required ? 'min:0' : 'gt:1', 'max:1000000'],
+            'full_price' => ['required', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['required', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
         ]);
 
         DB::transaction(function () use ($event, $data, $request) {
@@ -167,8 +174,8 @@ class AdminEventController
             'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'sort_order' => ['required', 'integer', 'min:0', 'max:10000'],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['required', 'numeric', $event->invitation_required ? 'min:0' : 'gt:1', 'max:1000000'],
-            'basic_price' => ['required', 'numeric', $event->invitation_required ? 'min:0' : 'gt:1', 'max:1000000'],
+            'full_price' => ['required', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['required', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
         ]);
 
         DB::transaction(function () use ($race, $data, $request) {
@@ -214,13 +221,17 @@ class AdminEventController
 
     public function store(Request $request)
     {
+        if ($request->boolean('wizard')) {
+            $mode = $request->validate(['registration_mode' => ['required', Rule::in(['paid', 'invitation', 'free'])]])['registration_mode'];
+            $request->merge(['invitation_required' => $mode === 'invitation', 'free_registration' => $mode === 'free']);
+        }
         $data = $this->validatedEvent($request);
         $wizard = $request->boolean('wizard') ? $request->validate([
             'race_name' => ['required', 'string', 'max:120'], 'race_slug' => ['required', 'alpha_dash', 'max:120'],
             'distance_label' => ['required', 'string', 'max:40'], 'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['required', 'numeric', $request->boolean('invitation_required') ? 'min:0' : 'gt:1', 'max:1000000'],
-            'basic_price' => ['required', 'numeric', $request->boolean('invitation_required') ? 'min:0' : 'gt:1', 'max:1000000'],
+            'full_price' => ['required', 'numeric', ($request->boolean('invitation_required') || $request->boolean('free_registration')) ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['required', 'numeric', ($request->boolean('invitation_required') || $request->boolean('free_registration')) ? 'min:0' : 'gt:1', 'max:1000000'],
             'qr_fields' => ['required', 'array', 'min:1'], 'qr_fields.*' => ['required', Rule::in(array_keys(QrCodeService::runnerFields()))],
         ]) : null;
         $photos = $data['photos'] ?? [];
@@ -229,6 +240,8 @@ class AdminEventController
         $data['is_current'] = $request->boolean('is_current');
         $data['registration_enabled'] = $request->boolean('registration_enabled');
         $data['invitation_required'] = $request->boolean('invitation_required');
+        $data['free_registration'] = $request->boolean('free_registration');
+        if ($data['free_registration'] && $data['invitation_required']) return back()->withErrors(['free_registration' => __('Choose either open free registration or invitation-only registration.')])->withInput();
         $data['payments_enabled'] = $request->boolean('payments_enabled', true);
         $data['countdown_enabled'] = $request->boolean('countdown_enabled', true);
         $data['is_default'] = $request->boolean('is_default');
@@ -448,6 +461,7 @@ class AdminEventController
             'is_current' => ['nullable', 'boolean'],
             'registration_enabled' => ['nullable', 'boolean'],
             'invitation_required' => ['nullable', 'boolean'],
+            'free_registration' => ['nullable', 'boolean'],
             'payments_enabled' => ['nullable', 'boolean'],
             'countdown_enabled' => ['nullable', 'boolean'],
             'is_default' => ['nullable', 'boolean'],

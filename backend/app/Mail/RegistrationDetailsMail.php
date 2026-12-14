@@ -18,6 +18,7 @@ class RegistrationDetailsMail extends Mailable
         $subject = $this->details['payment_status'] === 'paid'
             ? __('Your :event registration is confirmed', ['event' => $this->details['event_name'] ?? 'KFS Runners'])
             : __('Your :event registration details', ['event' => $this->details['event_name'] ?? 'KFS Runners']);
+        if (filled($this->details['confirmation_subject'] ?? null)) $subject = $this->details['confirmation_subject'];
 
         $mail = $this->subject($subject)
             ->view('emails.registration-details')

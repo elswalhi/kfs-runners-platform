@@ -17,7 +17,7 @@ class Event extends Model
         'summary', 'summary_ar', 'description', 'description_ar',
         'registration_url', 'source_url', 'drive_url', 'is_published', 'sort_order',
         'starts_at', 'is_current', 'registration_enabled', 'payments_enabled',
-        'countdown_enabled', 'is_default', 'qr_fields', 'invitation_required',
+        'countdown_enabled', 'is_default', 'qr_fields', 'invitation_required', 'free_registration', 'registration_fields', 'confirmation_subject', 'confirmation_message',
     ];
 
     protected function casts(): array
@@ -30,6 +30,8 @@ class Event extends Model
             'payments_enabled' => 'boolean',
             'countdown_enabled' => 'boolean',
             'invitation_required' => 'boolean',
+            'free_registration' => 'boolean',
+            'registration_fields' => 'array',
             'is_default' => 'boolean',
             'qr_fields' => 'array',
             'sort_order' => 'integer',
@@ -40,6 +42,11 @@ class Event extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(EventPhoto::class);
+    }
+
+    public function requiredRegistrationFields(): array
+    {
+        return $this->registration_fields ?? ['birthDate', 'gender', 'idNumber'];
     }
 
     public function coverPhoto(): HasOne

@@ -15,6 +15,40 @@ class InvitationRegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_open_free_event_respects_event_fields_and_does_not_require_invitation(): void
+    {
+        [$event] = $this->eventAndRace();
+        $event->update(['invitation_required' => false, 'free_registration' => true, 'registration_fields' => ['gender']]);
+        $payload = $this->payload($event->slug);
+        unset($payload['birthDate'], $payload['idNumber'], $payload['gender']);
+        $this->postJson('/api/registrations', $payload)->assertUnprocessable()->assertJsonValidationErrors('gender');
+        $payload['gender'] = 'male';
+        $this->mock(RegistrationEmailService::class)->shouldReceive('sendRegistration')->once()->andReturnTrue();
+        $this->postJson('/api/registrations', $payload)->assertCreated()->assertJsonPath('data.amount', 0)->assertJsonPath('data.payment_status', 'paid');
+        $this->assertDatabaseHas('registrations', ['email' => 'runner@example.test', 'birth_date' => null, 'id_number' => null, 'gender' => 'male']);
+    }
+
+    public function test_free_event_confirmation_email_uses_event_message_and_keeps_qr(): void
+    {
+        [$event] = $this->eventAndRace();
+        $event->update(['invitation_required' => false, 'free_registration' => true, 'confirmation_subject' => 'Welcome to our race', 'confirmation_message' => 'See you at the start']);
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->postJson('/api/registrations', $this->payload($event->slug))->assertCreated();
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RegistrationDetailsMail::class, function ($mail) {
+            return $mail->details['confirmation_subject'] === 'Welcome to our race' && $mail->details['confirmation_message'] === 'See you at the start' && count($mail->details['qr_codes']) === 1;
+        });
+    }
+
+    public function test_open_free_group_respects_optional_fields_for_every_runner(): void
+    {
+        [$event] = $this->eventAndRace();
+        $event->update(['invitation_required' => false, 'free_registration' => true, 'registration_fields' => []]);
+        $runner = ['firstName' => 'Test', 'lastName' => 'Runner', 'race' => 'invite-run', 'kit' => 'basic'];
+        $this->mock(RegistrationEmailService::class)->shouldReceive('sendTeam')->once()->andReturnTrue();
+        $this->postJson('/api/registrations', ['event' => $event->slug, 'buyerFirstName' => 'Buyer', 'buyerLastName' => 'Runner', 'buyerEmail' => 'buyer@example.test', 'buyerPhone' => '01012345678', 'runners' => [$runner, $runner], 'terms' => 1])->assertCreated()->assertJsonPath('data.amount', 0);
+        $this->assertSame(2, Registration::whereNull('birth_date')->whereNull('gender')->whereNull('id_number')->count());
+    }
+
     private function eventAndRace(): array
     {
         $event = Event::create(['title' => 'Invitation Event', 'slug' => 'invitation-event', 'event_year' => 2026, 'is_current' => true, 'registration_enabled' => true, 'is_published' => true]);

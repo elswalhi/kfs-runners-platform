@@ -88,6 +88,7 @@
                     <p style="margin:20px 0 0;padding:13px 15px;border-radius:8px;background:#fff8e8;color:#775d22;font-size:13px;line-height:1.6;">{{ __('Keep this reference and contact the race team before submitting another registration.') }}</p>
                 @endif
 
+                @if(filled($details['confirmation_message'] ?? null))<p style="margin:20px 0;white-space:pre-line;color:#21483f">{{ $details['confirmation_message'] }}</p>@endif
                 <p style="margin:26px 0 0;color:#75877d;font-size:12px;line-height:1.7;">{{ __('Thank you for joining KFS Runners.') }}</p>
             </td>
         </tr>

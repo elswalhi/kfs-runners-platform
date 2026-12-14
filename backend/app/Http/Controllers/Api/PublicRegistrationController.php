@@ -73,9 +73,9 @@ class PublicRegistrationController extends Controller
             'lastName' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:190'],
             'phone' => ['required', 'string', 'max:32'],
-            'birthDate' => ['required', 'date', 'before:today'],
-            'gender' => ['required', Rule::in(['male', 'female'])],
-            'idNumber' => ['required', 'string', 'max:100'],
+            'birthDate' => ['nullable', 'date', 'before:today'],
+            'gender' => ['nullable', Rule::in(['male', 'female'])],
+            'idNumber' => ['nullable', 'string', 'max:100'],
             'race' => ['required', 'string', 'exists:races,slug'],
             'event' => ['nullable', 'string', 'exists:events,slug'],
             'kit' => ['required', Rule::in(['full', 'basic'])],
@@ -112,6 +112,8 @@ class PublicRegistrationController extends Controller
             $raceQuery->where('event_id', $event->id);
         }
         $race = $raceQuery->firstOrFail();
+        $requiredFields = $race->event?->requiredRegistrationFields() ?? ['birthDate', 'gender', 'idNumber'];
+        $request->validate(collect($requiredFields)->mapWithKeys(fn ($field) => [$field => ['required']])->all());
         if ($race->event && ! $race->event->registration_enabled) {
             return response()->json(['message' => 'Registration for this event is currently closed.'], 422);
         }
@@ -129,7 +131,7 @@ class PublicRegistrationController extends Controller
         $finalAmount = $originalAmount;
         $promo = null;
 
-        if ($invitationRequired) {
+        if ($invitationRequired || $race->event?->free_registration) {
             $discountAmount = $originalAmount;
             $finalAmount = 0.00;
         } elseif (! empty($validated['promoCode'])) {
@@ -173,9 +175,9 @@ class PublicRegistrationController extends Controller
                     'last_name' => $validated['lastName'],
                     'email' => $validated['email'],
                     'phone' => $validated['phone'],
-                    'birth_date' => $validated['birthDate'],
-                    'gender' => $validated['gender'],
-                    'id_number' => $validated['idNumber'],
+                    'birth_date' => $validated['birthDate'] ?? null,
+                    'gender' => $validated['gender'] ?? null,
+                    'id_number' => $validated['idNumber'] ?? null,
                     'shirt_size' => $validated['kit'] === 'full' ? ($validated['shirtSize'] ?? null) : null,
                     'team_name' => $validated['teamName'] ?? null,
                     'document_path' => $documentPath,
@@ -189,7 +191,7 @@ class PublicRegistrationController extends Controller
 
                 Payment::query()->create([
                     'registration_id' => $registration->id,
-                    'provider' => $invitationRequired ? 'invitation' : 'promo_code',
+                    'provider' => $invitationRequired ? 'invitation' : ($promo ? 'promo_code' : 'free'),
                     'amount' => 0.00,
                     'currency' => $price->currency,
                     'status' => 'paid',
@@ -231,7 +233,7 @@ class PublicRegistrationController extends Controller
             }
 
             return response()->json([
-                'message' => $invitationRequired ? 'Registration complete with your invitation.' : 'Registration complete! 100% discount applied via promo code.',
+                'message' => $invitationRequired ? 'Registration complete with your invitation.' : ($promo ? 'Registration complete! 100% discount applied via promo code.' : 'Free registration complete.'),
                 'data' => [
                     'id' => $registration->id,
                     'reference' => $registration->registration_code,
@@ -280,9 +282,9 @@ class PublicRegistrationController extends Controller
                 'last_name' => $validated['lastName'],
                 'email' => $validated['email'],
                 'phone' => $validated['phone'],
-                'birth_date' => $validated['birthDate'],
-                'gender' => $validated['gender'],
-                'id_number' => $validated['idNumber'],
+                'birth_date' => $validated['birthDate'] ?? null,
+                'gender' => $validated['gender'] ?? null,
+                'id_number' => $validated['idNumber'] ?? null,
                 'shirt_size' => $validated['kit'] === 'full' ? ($validated['shirtSize'] ?? null) : null,
                 'team_name' => $validated['teamName'] ?? null,
                 'document_path' => $documentPath,
@@ -387,9 +389,9 @@ class PublicRegistrationController extends Controller
             'runners.*.lastName' => ['required', 'string', 'max:100'],
             'runners.*.email' => ['nullable', 'email', 'max:190'],
             'runners.*.phone' => ['nullable', 'string', 'max:32'],
-            'runners.*.birthDate' => ['required', 'date', 'before:today'],
-            'runners.*.gender' => ['required', Rule::in(['male', 'female'])],
-            'runners.*.idNumber' => ['required', 'string', 'max:100'],
+            'runners.*.birthDate' => ['nullable', 'date', 'before:today'],
+            'runners.*.gender' => ['nullable', Rule::in(['male', 'female'])],
+            'runners.*.idNumber' => ['nullable', 'string', 'max:100'],
             'runners.*.race' => ['required', 'string', 'exists:races,slug'],
             'runners.*.kit' => ['required', Rule::in(['full', 'basic'])],
             'runners.*.shirtSize' => ['nullable', Rule::in(['S', 'M', 'L', 'XL', 'XXL'])],
@@ -434,6 +436,8 @@ class PublicRegistrationController extends Controller
             if (! $race) {
                 return response()->json(['message' => "Race for runner #" . ($index + 1) . " is unavailable."], 422);
             }
+            $requiredFields = $race->event?->requiredRegistrationFields() ?? ['birthDate', 'gender', 'idNumber'];
+            $request->validate(collect($requiredFields)->mapWithKeys(fn ($field) => ["runners.$index.$field" => ['required']])->all());
 
             if ($race->event?->invitation_required) {
                 return response()->json(['message' => 'This event requires one invitation per individual registration.'], 422);
@@ -451,7 +455,7 @@ class PublicRegistrationController extends Controller
                 return response()->json(['message' => "Please select a T-shirt size for runner #" . ($index + 1) . "."], 422);
             }
 
-            $runnerPrice = (float) $price->price;
+            $runnerPrice = $race->event?->free_registration ? 0.0 : (float) $price->price;
             $originalAmount += $runnerPrice;
 
             $runnerItems[] = [
@@ -525,9 +529,9 @@ class PublicRegistrationController extends Controller
                     'last_name' => $r['lastName'],
                     'email' => $runnerEmail,
                     'phone' => $runnerPhone,
-                    'birth_date' => $r['birthDate'],
-                    'gender' => $r['gender'],
-                    'id_number' => $r['idNumber'],
+                    'birth_date' => $r['birthDate'] ?? null,
+                    'gender' => $r['gender'] ?? null,
+                    'id_number' => $r['idNumber'] ?? null,
                     'shirt_size' => $r['kit'] === 'full' ? ($r['shirtSize'] ?? null) : null,
                     'team_name' => $team->name,
                     'document_path' => $documentPath,
@@ -542,7 +546,7 @@ class PublicRegistrationController extends Controller
 
             Payment::query()->create([
                 'team_id' => $team->id,
-                'provider' => $isPaid ? 'promo_code' : 'easykash',
+                'provider' => $isPaid ? ($promo ? 'promo_code' : 'free') : 'easykash',
                 'amount' => $finalAmount,
                 'currency' => 'EGP',
                 'status' => $isPaid ? 'paid' : 'pending',
@@ -566,10 +570,12 @@ class PublicRegistrationController extends Controller
 
         // 100% Free Group Entry
         if ($finalAmount == 0.00) {
-            $registrationEmails->sendTeam($team);
+            try { $registrationEmails->sendTeam($team); } catch (\Throwable $exception) {
+                Log::warning('Free group confirmation email could not be prepared.', ['team_id' => $team->id, 'exception' => $exception::class]);
+            }
 
             return response()->json([
-                'message' => 'Group registration complete! 100% discount applied.',
+                'message' => $promo ? 'Group registration complete! 100% discount applied.' : 'Free group registration complete.',
                 'data' => [
                     'id' => $team->id,
                     'reference' => $team->registration_code,

@@ -21,7 +21,7 @@ class PublicRaceController extends Controller
             'name' => $race->name,
             'distance_label' => $race->distance_label,
             'category_type' => $race->category_type,
-            'prices' => $race->kitPrices->map(fn ($p) => ['kit_type' => $p->kit_type, 'price' => (float) $p->price, 'currency' => $p->currency]),
+            'prices' => $race->kitPrices->map(fn ($p) => ['kit_type' => $p->kit_type, 'price' => ($event?->free_registration || $event?->invitation_required) ? 0.0 : (float) $p->price, 'currency' => $p->currency]),
         ]);
         return response()->json(['data' => $races]);
     }
