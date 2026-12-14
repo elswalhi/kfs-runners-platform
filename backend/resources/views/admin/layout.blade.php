@@ -65,7 +65,7 @@
 <div class="stitch-app">
     <!-- Stitch Sidebar -->
     <aside class="stitch-sidebar" id="stitch-sidebar">
-        <a href="{{ auth()->user()->role === 'volunteer' ? route('admin.race-day') : route('admin.dashboard') }}" class="stitch-brand">
+        <a href="{{ route(match(auth()->user()->role) { 'volunteer' => 'admin.race-day', 'event_manager' => 'admin.events.index', 'finance' => 'admin.payments', 'store_manager' => 'admin.shop.index', default => 'admin.dashboard' }) }}" class="stitch-brand">
             <span class="stitch-brand-mark">
                 <img class="stitch-brand-logo-image" src="{{ asset('images/kfs-runners-logo.png') }}" alt="KFS Runners">
                 <span class="stitch-brand-badge">{{ __('RACE CONTROL') }}</span>
@@ -75,6 +75,12 @@
         <nav class="stitch-nav-group" aria-label="{{ __('Navigation') }}">
             @if(auth()->user()->role === 'volunteer')
             <a class="stitch-nav-item active" href="{{ route('admin.race-day') }}">🏁 <span>{{ __('Race day') }}</span></a>
+            @elseif(auth()->user()->role === 'event_manager')
+            <a class="stitch-nav-item" href="{{ route('admin.events.index') }}">🏃 <span>{{ __('My events') }}</span></a><a class="stitch-nav-item" href="{{ route('admin.race-day') }}">🏁 <span>{{ __('Race day') }}</span></a>
+            @elseif(auth()->user()->role === 'finance')
+            <a class="stitch-nav-item" href="{{ route('admin.payments') }}">💳 {{ __('Race payments') }}</a><a class="stitch-nav-item" href="{{ route('admin.shop.orders') }}">🛍 {{ __('Store orders') }}</a><a class="stitch-nav-item" href="{{ route('admin.shop.sales') }}">📊 {{ __('Store sales') }}</a><a class="stitch-nav-item" href="{{ route('admin.bus.index') }}">🚌 {{ __('Bus bookings') }}</a>
+            @elseif(auth()->user()->role === 'store_manager')
+            <a class="stitch-nav-item" href="{{ route('admin.shop.index') }}">🛍 {{ __('Products') }}</a><a class="stitch-nav-item" href="{{ route('admin.shop.orders') }}">{{ __('Orders') }}</a><a class="stitch-nav-item" href="{{ route('admin.shop.sales') }}">{{ __('Sales') }}</a>
             @else
             <a class="stitch-nav-item {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">⌂ <span>{{ __('Dashboard') }}</span></a>
             <details class="admin-nav-section" @if(request()->routeIs('admin.events*', 'admin.registrations*', 'admin.pricing*', 'admin.races*', 'admin.age-groups*', 'admin.promo-codes*', 'admin.team-import*')) open @endif>
@@ -106,7 +112,7 @@
                 </div>
                 <div class="stitch-user-meta">
                     <span class="stitch-user-name">{{ auth()->user()->name }}</span>
-                    <span class="stitch-user-role">{{ auth()->user()->role === 'volunteer' ? __('Race day staff') : __('Race Administrator') }}</span>
+                    <span class="stitch-user-role">{{ __(ucfirst(str_replace('_', ' ', auth()->user()->role))) }}</span>
                 </div>
                 <form method="POST" action="{{ route('admin.logout') }}" style="margin: 0;">
                     @csrf

@@ -54,7 +54,7 @@
         <h3>{{ __('Registration settings') }}</h3>
         <div class="event-admin-status-grid">
             @foreach ([['is_current', __('Show as a current event'), $event->is_current], ['registration_enabled', __('Accept registrations'), $event->registration_enabled], ['payments_enabled', __('Accept EasyKash payments'), $event->payments_enabled ?? true], ['countdown_enabled', __('Show event countdown'), $event->countdown_enabled ?? true], ['is_published', __('Publish public event page'), $event->is_published], ['is_default', __('Use as default event'), $event->is_default]] as [$settingName, $settingLabel, $settingChecked])
-                <label><input type="hidden" name="{{ $settingName }}" value="0"><input type="checkbox" name="{{ $settingName }}" value="1" {{ old($settingName, $settingChecked) ? 'checked' : '' }}><span>{{ $settingLabel }}</span></label>
+                <label><input type="hidden" name="{{ $settingName }}" value="{{ $settingName === 'is_default' && auth()->user()->role === 'event_manager' ? (int) $settingChecked : 0 }}"><input type="checkbox" name="{{ $settingName }}" value="1" {{ old($settingName, $settingChecked) ? 'checked' : '' }} @disabled($settingName === 'is_default' && auth()->user()->role === 'event_manager')><span>{{ $settingLabel }}</span></label>
             @endforeach
             @if($isCreating)<label><input type="hidden" name="invitation_required" value="0"><input type="checkbox" name="invitation_required" value="1" @checked(old('invitation_required'))><span>{{ __('Require a single-use invitation for free registration') }}</span></label>@endif
         </div>

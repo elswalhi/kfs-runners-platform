@@ -10,7 +10,7 @@
 @section('content')
 <div class="stitch-hero event-admin-hero">
  <div class="stitch-hero-copy"><span class="stitch-eyebrow">{{ __('EVENT MANAGEMENT') }}</span><h1>{{ __('Events') }}</h1><p>{{ __('Manage multiple races and configure each event independently.') }}</p></div>
- <a href="{{ route('admin.events.create') }}" class="stitch-btn stitch-btn-primary">＋ {{ __('Create event') }}</a>
+ @if(auth()->user()->role === 'admin')<a href="{{ route('admin.events.create') }}" class="stitch-btn stitch-btn-primary">＋ {{ __('Create event') }}</a>@endif
 </div>
 @if (session('success')) <div class="event-admin-flash success" role="status">{{ session('success') }}</div> @endif
 @if ($errors->any()) <div class="event-admin-flash error" role="alert">{{ $errors->first() }}</div> @endif
@@ -31,7 +31,7 @@
   <div class="event-admin-card-body"><h2>{{ $event->translated('title') }}</h2><p>{{ $event->starts_at?->format('d M Y · H:i') ?? __('Date not set') }} · {{ $event->translated('location') ?: __('Location not set') }}</p><div class="event-admin-meta"><span>{{ $event->registrations_count }} {{ __('registrations') }}</span><span>{{ $event->races_count }} {{ __('distances') }}</span><span>{{ $event->invitation_required ? __('Invitation only') : ($event->payments_enabled ? __('Paid') : __('Free')) }}</span></div>
    <div class="event-admin-actions"><a class="stitch-btn stitch-btn-primary" href="{{ route('admin.events.configure', $event) }}">{{ __('Manage event') }} →</a><a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.events.edit', $event) }}">{{ __('Edit details & photos') }}</a>@if($event->invitation_required)<a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.events.invitations.index', $event) }}">{{ __('Manage invitations') }}</a>@endif</div>
    @if($event->is_published)<a class="event-admin-view" href="{{ route('events.show', $event->slug) }}" target="_blank" rel="noopener noreferrer">{{ __('View page') }} ↗</a>@endif
-   <form method="POST" action="{{ route('admin.events.destroy', $event) }}" onsubmit="return confirm(@js(__('Delete this event and its uploaded photos?')))" >@csrf @method('DELETE')<button class="event-admin-delete" type="submit">{{ __('Delete event') }}</button></form>
+   @if(auth()->user()->role === 'admin')<form method="POST" action="{{ route('admin.events.destroy', $event) }}" onsubmit="return confirm(@js(__('Delete this event and its uploaded photos?')))" >@csrf @method('DELETE')<button class="event-admin-delete" type="submit">{{ __('Delete event') }}</button></form>@endif
   </div>
  </article>
  @empty <div class="event-browser-empty">{{ __('No events have been added yet.') }}</div> @endforelse

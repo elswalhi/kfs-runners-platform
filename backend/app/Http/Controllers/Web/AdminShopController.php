@@ -150,6 +150,7 @@ class AdminShopController
     public function order(Request $request, ShopOrder $order)
     {
         $data = $request->validate(['action' => ['required', Rule::in(['confirm_payment', 'mark_pending', 'ready', 'collected', 'cancel'])]]);
+        if ($request->user()->role === 'finance') abort_unless(in_array($data['action'], ['confirm_payment', 'mark_pending'], true), 403);
         DB::transaction(function () use ($order, $data) {
             $order = ShopOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if (in_array($data['action'], ['confirm_payment', 'mark_pending'], true)) {

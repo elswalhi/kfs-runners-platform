@@ -13,6 +13,79 @@ class EventInvitationAdminTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_can_create_new_staff_roles_and_event_manager_requires_assignment(): void
+    {
+        $event = Event::create(['title' => 'Assigned', 'slug' => 'assigned-role', 'event_year' => 2027]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        foreach (['finance', 'store_manager'] as $role) {
+            $this->post(route('admin.staff.store'), ['name' => 'Staff', 'email' => "$role@example.com", 'password' => 'TestingPass123!', 'role' => $role])->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('users', ['email' => "$role@example.com", 'role' => $role]);
+        }
+        $this->post(route('admin.staff.store'), ['name' => 'Manager', 'email' => 'manager@example.com', 'password' => 'TestingPass123!', 'role' => 'event_manager'])->assertSessionHasErrors('events');
+        $this->post(route('admin.staff.store'), ['name' => 'Manager', 'email' => 'manager@example.com', 'password' => 'TestingPass123!', 'role' => 'event_manager', 'events' => [$event->id]])->assertSessionHasNoErrors();
+        $this->assertTrue(User::where('email', 'manager@example.com')->firstOrFail()->raceDayEvents()->whereKey($event->id)->exists());
+    }
+
+    public function test_new_staff_roles_can_sign_in_to_their_own_home_pages(): void
+    {
+        foreach (['event_manager' => 'admin.events.index', 'finance' => 'admin.payments', 'store_manager' => 'admin.shop.index'] as $role => $destination) {
+            $user = User::factory()->create(['role' => $role, 'password' => 'TestingPass123!']);
+            $this->post(route('admin.login.store'), ['email' => $user->email, 'password' => 'TestingPass123!'])->assertRedirect(route($destination));
+            $this->assertAuthenticatedAs($user);
+            $this->post(route('admin.logout'))->assertRedirect();
+        }
+    }
+
+    public function test_event_creation_wizard_saves_distance_prices_and_qr_together(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $data = ['wizard' => 1, 'title' => 'Wizard race', 'slug' => 'wizard-race', 'event_year' => 2027, 'is_current' => 1, 'registration_enabled' => 1, 'invitation_required' => 1, 'race_name' => 'Five', 'race_slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500, 'full_price' => 0, 'basic_price' => 0, 'qr_fields' => ['race_number', 'runner_name']];
+        $this->post(route('admin.events.store'), $data)->assertSessionHasNoErrors()->assertRedirect();
+        $event = Event::where('slug', 'wizard-race')->firstOrFail();
+        $this->assertSame(['race_number', 'runner_name'], $event->qr_fields);
+        $race = $event->races()->firstOrFail();
+        $this->assertSame(500, $race->next_bib_number);
+        $this->assertSame(2, $race->kitPrices()->where('price', 0)->count());
+        $data['slug'] = 'invalid-paid'; $data['invitation_required'] = 0;
+        $this->post(route('admin.events.store'), $data)->assertSessionHasErrors(['full_price', 'basic_price']);
+        $this->assertDatabaseMissing('events', ['slug' => 'invalid-paid']);
+    }
+
+    public function test_event_manager_is_scoped_to_assigned_event_and_cannot_change_the_default(): void
+    {
+        $first = Event::create(['title' => 'Managed Event', 'slug' => 'managed-event', 'event_year' => 2026]);
+        $second = Event::create(['title' => 'Private Event', 'slug' => 'private-event', 'event_year' => 2026]);
+        $manager = User::factory()->create(['role' => 'event_manager']);
+        $manager->raceDayEvents()->attach($first);
+        $this->actingAs($manager)->get(route('admin.events.index'))->assertOk()->assertSee('Managed Event')->assertDontSee('Private Event');
+        $this->get(route('admin.events.configure', $first))->assertOk()->assertDontSee('Private Event');
+        $this->get(route('admin.events.configure', $second))->assertForbidden();
+        $this->get(route('admin.registrations'))->assertForbidden();
+        $this->get(route('admin.registrations', ['event_id' => $first->id]))->assertOk();
+        $this->get(route('admin.registrations', ['event_id' => $second->id]))->assertForbidden();
+        $race = $second->races()->create(['name' => 'Private', 'slug' => 'private', 'distance_label' => '5 KM', 'category_type' => 'individual', 'is_active' => true]);
+        $runner = \App\Models\Registration::create(['race_id' => $race->id, 'registration_code' => 'KFS-PRIVATE', 'bib_number' => 123, 'first_name' => 'Private', 'last_name' => 'Runner', 'email' => 'private@example.com', 'phone' => '01012345678', 'birth_date' => '1995-01-01', 'gender' => 'male', 'kit_type' => 'basic', 'payment_status' => 'paid', 'amount' => 10, 'currency' => 'EGP']);
+        $this->get(route('admin.registrations.show', $runner))->assertForbidden();
+        $this->post(route('admin.registrations.kit-pickup', $runner))->assertForbidden();
+        $this->post(route('admin.events.races.store', $second), [])->assertForbidden();
+        $this->put(route('admin.events.settings.update', $first), ['is_default' => 1])->assertForbidden();
+        $this->get(route('admin.shop.index'))->assertForbidden();
+        $this->get(route('admin.staff.index'))->assertForbidden();
+    }
+
+    public function test_finance_and_store_managers_are_restricted_to_their_areas(): void
+    {
+        $finance = User::factory()->create(['role' => 'finance']);
+        $this->actingAs($finance)->get(route('admin.payments'))->assertOk();
+        $this->get(route('admin.shop.orders'))->assertOk();
+        $this->get(route('admin.shop.index'))->assertForbidden();
+        $this->get(route('admin.staff.index'))->assertForbidden();
+        $store = User::factory()->create(['role' => 'store_manager']);
+        $this->actingAs($store)->get(route('admin.shop.index'))->assertOk();
+        $this->get(route('admin.payments'))->assertForbidden();
+        $this->get(route('admin.staff.index'))->assertForbidden();
+    }
+
     public function test_volunteer_can_sign_in_but_regular_user_cannot_use_staff_login(): void
     {
         $staff = User::factory()->create(['role' => 'volunteer', 'password' => 'TestingPass123!']);

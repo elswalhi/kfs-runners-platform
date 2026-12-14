@@ -25,6 +25,7 @@ class AdminEventController
     public function index(Request $request)
     {
         $events = Event::query()
+            ->when($request->user()->role === 'event_manager', fn ($query) => $query->whereIn('id', $request->user()->raceDayEvents()->select('events.id')))
             ->with(['coverPhoto'])
             ->withCount(['photos', 'races', 'registrations'])
             ->orderByDesc('is_current')
@@ -53,7 +54,7 @@ class AdminEventController
             'pending' => $event->registrations()->where('payment_status', 'pending')->count(),
             'revenue' => $event->registrations()->where('payment_status', 'paid')->sum('amount'),
         ];
-        $eventOptions = Event::query()->orderByDesc('is_current')->orderByDesc('starts_at')->orderBy('title')->get(['id', 'title', 'title_ar']);
+        $eventOptions = Event::query()->when(auth()->user()->role === 'event_manager', fn ($query) => $query->whereIn('id', auth()->user()->raceDayEvents()->select('events.id')))->orderByDesc('is_current')->orderByDesc('starts_at')->orderBy('title')->get(['id', 'title', 'title_ar']);
         $recentRegistrations = $event->registrations()->with('race')->latest('registrations.created_at')->limit(5)->get();
         $eventTrend = collect(range(6, 0))->map(function ($daysAgo) use ($event) {
             $date = now()->subDays($daysAgo);
@@ -208,12 +209,20 @@ class AdminEventController
 
     public function create()
     {
-        return view('admin.events.form', ['event' => new Event(), 'isCreating' => true]);
+        return view('admin.events.wizard', ['qrFields' => QrCodeService::runnerFields(), 'defaultQrFields' => QrCodeService::defaultRunnerFields()]);
     }
 
     public function store(Request $request)
     {
         $data = $this->validatedEvent($request);
+        $wizard = $request->boolean('wizard') ? $request->validate([
+            'race_name' => ['required', 'string', 'max:120'], 'race_slug' => ['required', 'alpha_dash', 'max:120'],
+            'distance_label' => ['required', 'string', 'max:40'], 'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
+            'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
+            'full_price' => ['required', 'numeric', $request->boolean('invitation_required') ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['required', 'numeric', $request->boolean('invitation_required') ? 'min:0' : 'gt:1', 'max:1000000'],
+            'qr_fields' => ['required', 'array', 'min:1'], 'qr_fields.*' => ['required', Rule::in(array_keys(QrCodeService::runnerFields()))],
+        ]) : null;
         $photos = $data['photos'] ?? [];
         unset($data['photos']);
         $data['is_published'] = $request->boolean('is_published');
@@ -224,17 +233,23 @@ class AdminEventController
         $data['countdown_enabled'] = $request->boolean('countdown_enabled', true);
         $data['is_default'] = $request->boolean('is_default');
         $data['sort_order'] = (int) Event::query()->max('sort_order') + 1;
+        if ($wizard) $data['qr_fields'] = array_values(array_unique($wizard['qr_fields']));
 
         if ($data['is_default'] && (! $data['is_current'] || ! $data['registration_enabled'])) {
             return back()->withErrors(['is_default' => __('The default event must be current and accept registrations.')])->withInput();
         }
 
-        $event = DB::transaction(function () use ($data) {
+        $event = DB::transaction(function () use ($data, $wizard) {
             if ($data['is_default']) {
                 Event::query()->where('is_default', true)->update(['is_default' => false]);
             }
 
-            return Event::query()->create($data);
+            $event = Event::query()->create($data);
+            if ($wizard) {
+                $race = $event->races()->create(['name' => trim($wizard['race_name']), 'slug' => strtolower($wizard['race_slug']), 'distance_label' => trim($wizard['distance_label']), 'category_type' => $wizard['category_type'], 'sort_order' => 0, 'is_active' => true, 'bib_number_start' => $wizard['bib_number_start'], 'next_bib_number' => $wizard['bib_number_start']]);
+                foreach (['full' => $wizard['full_price'], 'basic' => $wizard['basic_price']] as $kit => $price) $race->kitPrices()->create(['kit_type' => $kit, 'price' => $price, 'currency' => 'EGP', 'is_active' => true]);
+            }
+            return $event;
         });
         $this->storePhotos($event, $photos);
 

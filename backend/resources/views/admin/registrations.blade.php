@@ -18,7 +18,7 @@
         </small>
     </div>
     <div class="stitch-hero-actions">
-        <form id="qr-reminder-form" method="POST" action="{{ route('admin.registrations.send-qr-reminders') }}" onsubmit="const n=document.querySelectorAll('[form=qr-reminder-form]:checked').length; return confirm(n ? @js(__('Send QR reminders to selected eligible runners?')) : @js(__('Send QR reminders to all eligible paid runners in the stated scope?'))) ">
+        @if(auth()->user()->role === 'admin')<form id="qr-reminder-form" method="POST" action="{{ route('admin.registrations.send-qr-reminders') }}" onsubmit="const n=document.querySelectorAll('[form=qr-reminder-form]:checked').length; return confirm(n ? @js(__('Send QR reminders to selected eligible runners?')) : @js(__('Send QR reminders to all eligible paid runners in the stated scope?'))) ">
             @csrf
             @if(request()->filled('event_id'))<input type="hidden" name="event_id" value="{{ request('event_id') }}">@endif
             <button type="submit" class="stitch-btn stitch-btn-secondary" @disabled($paidRunnerCount === 0)>
@@ -26,18 +26,18 @@
                 <span id="reminder-label" data-all="{{ __('Send QR reminder to all paid runners') }} ({{ $paidRunnerCount }})" data-selected="{{ __('Send QR reminder to selected runners') }}">{{ __('Send QR reminder to all paid runners') }} ({{ $paidRunnerCount }})</span>
             </button>
             <small style="display:block;max-width:300px;margin-top:6px;color:var(--st-text-muted);font-size:10px;line-height:1.45;">{{ request()->filled('event_id') ? __('Select runners below or send to all eligible paid runners in this event. Other filters do not apply.') : __('Select runners below or send to all eligible paid runners across all events. Other filters do not apply.') }}</small>
-        </form>
-        <a href="{{ route('admin.age-groups') }}" class="stitch-btn stitch-btn-secondary">
+        </form>@endif
+        @if(auth()->user()->role === 'admin')<a href="{{ route('admin.age-groups') }}" class="stitch-btn stitch-btn-secondary">
             <span>{{ __('Manage age groups') }}</span>
-        </a>
+        </a>@endif
         <a href="{{ route('admin.registrations.export', request()->query()) }}" class="stitch-btn stitch-btn-secondary">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
             <span>Export CSV</span>
         </a>
-        <a href="{{ route('admin.team-import') }}" class="stitch-btn stitch-btn-primary">
+        @if(auth()->user()->role === 'admin')<a href="{{ route('admin.team-import') }}" class="stitch-btn stitch-btn-primary">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
             <span>Import Team Excel</span>
-        </a>
+        </a>@endif
     </div>
 </div>
 
@@ -114,7 +114,7 @@
             <tbody>
                 @forelse($registrations as $item)
                     <tr>
-                        <td><input type="checkbox" form="qr-reminder-form" name="registration_ids[]" value="{{ $item->id }}" aria-label="{{ __('Select') }} {{ $item->first_name }} {{ $item->last_name }}" @disabled($item->payment_status !== 'paid' || ! $item->bib_number)></td>
+                        <td>@if(auth()->user()->role === 'admin')<input type="checkbox" form="qr-reminder-form" name="registration_ids[]" value="{{ $item->id }}" aria-label="{{ __('Select') }} {{ $item->first_name }} {{ $item->last_name }}" @disabled($item->payment_status !== 'paid' || ! $item->bib_number)>@endif</td>
                         <td><span class="stitch-code-badge">{{ $item->bib_number ? '#'.$item->bib_number : '—' }}</span></td>
                         <td>
                             <strong>{{ $item->age_on_race_day ?? '—' }}</strong>

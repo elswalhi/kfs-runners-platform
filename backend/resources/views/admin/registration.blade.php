@@ -15,7 +15,7 @@
         <p class="stitch-hero-desc">Reference: <strong>{{ $registration->registration_code }}</strong> · Registered on {{ $registration->created_at?->format('d M Y, h:i A') }}</p>
     </div>
     <div class="stitch-hero-actions">
-        <a href="{{ route('admin.registrations') }}{{ request()->filled('return_query') ? '?' . request('return_query') : '' }}" class="stitch-btn stitch-btn-secondary">
+        <a href="{{ request()->filled('return_query') ? route('admin.registrations') . '?' . request('return_query') : route('admin.registrations', auth()->user()->role === 'event_manager' ? ['event_id' => $registration->race?->event_id] : []) }}" class="stitch-btn stitch-btn-secondary">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
             <span>Back to Registrations</span>
         </a>

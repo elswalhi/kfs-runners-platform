@@ -32,7 +32,7 @@
         <div class="stitch-kpi-card"><div class="stitch-kpi-title">{{ __('Confirmed payments') }}</div><div class="stitch-kpi-value">EGP {{ number_format($paidAmount, 2) }}</div></div>
         <div class="stitch-kpi-card"><div class="stitch-kpi-title">{{ __('Awaiting payment review') }}</div><div class="stitch-kpi-value">EGP {{ number_format($pendingAmount, 2) }}</div></div>
     </div>
-    <details class="stitch-table-panel" style="padding:24px;margin-bottom:24px" @if($errors->manualOrder->any()) open @endif>
+    @if(auth()->user()->role !== 'finance')<details class="stitch-table-panel" style="padding:24px;margin-bottom:24px" @if($errors->manualOrder->any()) open @endif>
         <summary class="stitch-panel-title" style="cursor:pointer">+ {{ __('Add store order manually') }}</summary>
         <p class="stitch-panel-subtitle">{{ __('Only the name is required. Manual orders are pending by default.') }}</p>
         @if($errors->manualOrder->any())<div role="alert">@foreach($errors->manualOrder->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
@@ -47,7 +47,7 @@
             <label>{{ __('Payment status') }}<select class="stitch-select" name="payment_status"><option value="pending" @selected(old('payment_status', 'pending') === 'pending')>{{ __('Pending') }}</option><option value="paid" @selected(old('payment_status') === 'paid')>{{ __('Confirmed') }}</option></select></label>
             <button class="stitch-btn stitch-btn-primary" type="submit">{{ __('Add order') }}</button>
         </form>
-    </details>
+    </details>@endif
     <section class="stitch-table-panel">
         <nav class="shop-order-tabs" aria-label="{{ __('Store orders') }}">
             <a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.shop.orders') }}" @if(! $deleted) aria-current="page" @endif>{{ __('Active orders') }}</a>
@@ -76,14 +76,14 @@
                     <td><div class="shop-order-actions">
                         @if($order->receipt_path)<a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.shop.orders.receipt.download', $order->id) }}">{{ __('Download transfer image') }}</a>@endif
                         @if($deleted)
-                            <form method="POST" action="{{ route('admin.shop.orders.restore', $order->id) }}">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary">{{ __('Restore') }}</button></form>
+                            @if(auth()->user()->role !== 'finance')<form method="POST" action="{{ route('admin.shop.orders.restore', $order->id) }}">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary">{{ __('Restore') }}</button></form>@endif
                         @else
                             @if(in_array($order->payment_method, ['wallet', 'manual'], true) && in_array($order->payment_status, ['pending', 'paid'], true) && $order->status !== 'cancelled')
                                 <form method="POST" action="{{ route('admin.shop.orders.update', $order->id) }}" onsubmit="return confirm(@js(__('Update this booking payment status?')))">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary" name="action" value="{{ $order->payment_status === 'paid' ? 'mark_pending' : 'confirm_payment' }}">{{ $order->payment_status === 'paid' ? __('Mark pending') : __('Confirm payment') }}</button></form>
                             @endif
-                            @if($order->payment_method === 'wallet' && $order->payment_status === 'pending' && $order->status !== 'cancelled')<form method="POST" action="{{ route('admin.shop.orders.update', $order->id) }}" onsubmit="return confirm(@js(__('Cancel this order?')))">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary" name="action" value="cancel">{{ __('Cancel') }}</button></form>@endif
-                            @if($order->payment_status === 'paid' && $order->status !== 'cancelled')<form method="POST" action="{{ route('admin.shop.orders.update', $order->id) }}">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary" name="action" value="ready">{{ __('Ready for pickup') }}</button> <button class="stitch-btn stitch-btn-secondary" name="action" value="collected">{{ __('Collected') }}</button></form>@endif
-                            <form method="POST" action="{{ route('admin.shop.orders.destroy', $order->id) }}" onsubmit="return confirm(@js(__('Move this order to deleted?')))">@csrf @method('DELETE')<button class="stitch-btn stitch-btn-secondary">{{ __('Delete') }}</button></form>
+                            @if(auth()->user()->role !== 'finance')@if($order->payment_method === 'wallet' && $order->payment_status === 'pending' && $order->status !== 'cancelled')<form method="POST" action="{{ route('admin.shop.orders.update', $order->id) }}" onsubmit="return confirm(@js(__('Cancel this order?')))">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary" name="action" value="cancel">{{ __('Cancel') }}</button></form>@endif @endif
+                            @if(auth()->user()->role !== 'finance')@if($order->payment_status === 'paid' && $order->status !== 'cancelled')<form method="POST" action="{{ route('admin.shop.orders.update', $order->id) }}">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary" name="action" value="ready">{{ __('Ready for pickup') }}</button> <button class="stitch-btn stitch-btn-secondary" name="action" value="collected">{{ __('Collected') }}</button></form>@endif @endif
+                            @if(auth()->user()->role !== 'finance')<form method="POST" action="{{ route('admin.shop.orders.destroy', $order->id) }}" onsubmit="return confirm(@js(__('Move this order to deleted?')))">@csrf @method('DELETE')<button class="stitch-btn stitch-btn-secondary">{{ __('Delete') }}</button></form>@endif
                         @endif
                     </div></td>
                 </tr>

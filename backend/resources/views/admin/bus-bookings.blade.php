@@ -34,7 +34,7 @@
     <div class="stitch-kpi-card"><div class="stitch-kpi-title">{{ __('Confirmed payments') }}</div><div class="stitch-kpi-value">EGP {{ number_format($paidAmount, 2) }}</div></div>
     <div class="stitch-kpi-card"><div class="stitch-kpi-title">{{ __('Awaiting payment review') }}</div><div class="stitch-kpi-value">EGP {{ number_format($pendingAmount, 2) }}</div></div>
 </div>
-<section class="stitch-table-panel" style="padding:24px;margin-bottom:24px">
+@if(auth()->user()->role !== 'finance')<section class="stitch-table-panel" style="padding:24px;margin-bottom:24px">
     <h2 class="stitch-panel-title">{{ __('Bus ticket price') }}</h2>
     <p class="stitch-panel-subtitle">{{ __('The updated price applies to new bookings.') }}</p>
     <form method="POST" action="{{ route('admin.bus.price') }}" style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-top:16px">
@@ -58,7 +58,7 @@
         <label>{{ __('Payment status') }}<select class="stitch-select" name="status"><option value="pending" @selected(old('status', 'pending') === 'pending')>{{ __('Pending') }}</option><option value="paid" @selected(old('status') === 'paid')>{{ __('Confirmed') }}</option></select></label>
         <button class="stitch-btn stitch-btn-primary" type="submit">{{ __('Add booking') }}</button>
     </form>
-</details>
+</details>@endif
 <section class="stitch-table-panel">
     <nav class="bus-tabs" aria-label="{{ __('Bus bookings') }}">
         <a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.bus.index') }}" @if (! $deleted) aria-current="page" @endif>{{ __('Active bookings') }}</a>
@@ -103,12 +103,12 @@
                                 <a class="stitch-btn stitch-btn-secondary bus-action" href="{{ route('admin.bus.receipt', $booking->id) }}">{{ __('Download transfer image') }}</a>
                             @endif
                             @if ($deleted)
-                                <form method="POST" action="{{ route('admin.bus.restore', $booking->id) }}">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary bus-action" type="submit">{{ __('Restore') }}</button></form>
+                                @if(auth()->user()->role !== 'finance')<form method="POST" action="{{ route('admin.bus.restore', $booking->id) }}">@csrf @method('PATCH')<button class="stitch-btn stitch-btn-secondary bus-action" type="submit">{{ __('Restore') }}</button></form>@endif
                             @else
                                 @if (in_array($booking->payment?->provider, ['wallet', 'manual'], true) && in_array($booking->payment_status, ['pending', 'paid'], true))
                                     <form method="POST" action="{{ route('admin.bus.payment', $booking) }}" onsubmit="return confirm(@js(__('Update this booking payment status?')))">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $booking->payment_status === 'paid' ? 'pending' : 'paid' }}"><button class="stitch-btn stitch-btn-secondary bus-action" type="submit">{{ $booking->payment_status === 'paid' ? __('Mark pending') : __('Confirm payment') }}</button></form>
                                 @endif
-                                <form method="POST" action="{{ route('admin.bus.destroy', $booking) }}" onsubmit="return confirm(@js(__('Move this booking to deleted?')))">@csrf @method('DELETE')<button class="stitch-btn stitch-btn-secondary bus-action" type="submit">{{ __('Delete') }}</button></form>
+                                @if(auth()->user()->role !== 'finance')<form method="POST" action="{{ route('admin.bus.destroy', $booking) }}" onsubmit="return confirm(@js(__('Move this booking to deleted?')))">@csrf @method('DELETE')<button class="stitch-btn stitch-btn-secondary bus-action" type="submit">{{ __('Delete') }}</button></form>@endif
                             @endif
                         </td>
                     </tr>
