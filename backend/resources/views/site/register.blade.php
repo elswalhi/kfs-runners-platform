@@ -441,7 +441,8 @@
     let appliedPromo = null;
     let currentStep = {{ $errors->any() ? 2 : 1 }};
 
-    const price = value => new Intl.NumberFormat('en-EG', { style: 'currency', currency: 'EGP', maximumFractionDigits: 0 }).format(Number(value || 0));
+    const priceFormat = new Intl.NumberFormat('en-EG', { style: 'currency', currency: 'EGP', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const price = value => priceFormat.format(Number(value || 0));
     const setText = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = value; };
     const escapeHtml = str => String(str ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

@@ -22,21 +22,24 @@ class InvitationRegistrationTest extends TestCase
             'wizard' => 1, 'title' => 'New event', 'slug' => 'new-event', 'event_year' => 2027,
             'registration_mode' => 'paid', 'is_current' => 1, 'registration_enabled' => 1, 'payments_enabled' => 1,
             'qr_fields' => ['race_number', 'kit_type', 'tshirt_size'],
-            'kits' => [['label' => 'Team Pack', 'price' => 275, 'requires_shirt' => 1]],
+            'kits' => [['label' => 'Team Pack', 'price' => 350, 'requires_shirt' => 1], ['label' => 'Spectator', 'price' => 50]],
         ])->assertSessionHasNoErrors();
         $event = Event::where('slug', 'new-event')->firstOrFail();
+        $teamKit = $event->kitTemplates()->where('kit_type', 'team-pack')->firstOrFail();
         $this->post(route('admin.events.races.store', $event), [
+            'kit_ids' => [$teamKit->id], 'kit_prices' => [$teamKit->id => 275.25],
             'name' => 'Five', 'slug' => 'invite-run', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500,
         ])->assertSessionHasNoErrors();
         config(['easykash.api_key' => 'test-key', 'easykash.hmac_secret' => 'test-secret']);
         \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['redirectUrl' => 'https://easykash.net/pay/test'], 200)]);
         \Illuminate\Support\Facades\Mail::fake();
         $payload = $this->payload($event->slug); $payload['kit'] = 'team-pack'; $payload['shirtSize'] = 'L';
-        $this->postJson('/api/registrations', $payload)->assertCreated()->assertJsonPath('data.payment_status', 'pending');
+        $this->postJson('/api/registrations', [...$payload, 'kit' => 'spectator'])->assertUnprocessable();
+        $this->postJson('/api/registrations', $payload)->assertCreated()->assertJsonPath('data.amount', 275.25)->assertJsonPath('data.payment_status', 'pending');
         $registration = Registration::where('email', 'runner@example.test')->firstOrFail();
         $this->assertNull($registration->bib_number);
         \Illuminate\Support\Facades\Mail::assertNothingSent();
-        $callback = ['ProductCode' => 'race', 'Amount' => '275.00', 'ProductType' => 'race', 'PaymentMethod' => 'card', 'status' => 'PAID', 'easykashRef' => 'gateway-ref', 'customerReference' => $registration->registration_code];
+        $callback = ['ProductCode' => 'race', 'Amount' => '275.25', 'ProductType' => 'race', 'PaymentMethod' => 'card', 'status' => 'PAID', 'easykashRef' => 'gateway-ref', 'customerReference' => $registration->registration_code];
         $callback['signatureHash'] = hash_hmac('sha512', implode('', $callback), 'test-secret');
         $this->postJson('/api/payments/easykash/callback', $callback)->assertOk();
         $registration->refresh();

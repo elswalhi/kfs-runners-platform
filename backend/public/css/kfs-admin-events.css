@@ -131,33 +131,78 @@
 .event-config-panel>header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:17px; }
 .event-config-panel>header h2 { margin:0 0 5px; color:#143b33; font-size:16px; font-weight:900; }
 .event-config-panel>header p { margin:0; color:#809087; font-size:10px; line-height:1.55; }
-.event-config-form-grid,.event-config-race-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.event-config-form-grid label,.event-config-race-form label { display:flex; min-width:0; flex-direction:column; gap:6px; }
+.event-config-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.event-config-form-grid label { display:flex; min-width:0; flex-direction:column; gap:6px; }
 .event-config-form-grid label.wide { grid-column:1/-1; }
-.event-config-form-grid label>span,.event-config-race-form label>span { color:#4b6358; font-size:9px; font-weight:800; }
-.event-config-form-grid input,.event-config-form-grid textarea,.event-config-race-form input,.event-config-race-form select { width:100%; min-width:0; min-height:37px; padding:8px 10px; border:1px solid #dce6df; border-radius:7px; background:#fff; color:#193b32; font:inherit; font-size:10px; outline:none; }
+.event-config-form-grid label>span { color:#4b6358; font-size:9px; font-weight:800; }
+.event-config-form-grid input,.event-config-form-grid textarea { width:100%; min-width:0; min-height:37px; padding:8px 10px; border:1px solid #dce6df; border-radius:7px; background:#fff; color:#193b32; font:inherit; font-size:10px; outline:none; }
 .event-config-form-grid textarea { resize:vertical; }
-.event-config-form-grid input:focus,.event-config-form-grid textarea:focus,.event-config-race-form input:focus,.event-config-race-form select:focus { border-color:#0d8065; box-shadow:0 0 0 3px rgba(13,128,101,.09); }
+.event-config-form-grid input:focus,.event-config-form-grid textarea:focus { border-color:#0d8065; box-shadow:0 0 0 3px rgba(13,128,101,.09); }
 .event-config-actions { display:flex; align-items:center; gap:13px; margin-top:16px; }
 .event-config-actions .stitch-btn { min-height:38px; padding:0 14px; font-size:10px; }
 .event-config-actions>a { color:#0d8065; font-size:9px; font-weight:800; }
-.event-config-race-list { display:grid; gap:12px; }
-.event-config-race-card { padding:13px; border:1px solid #e0e9e3; border-radius:10px; background:#fbfdfb; }
-.event-config-race-card-title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
-.event-config-race-card-title strong,.event-config-race-card-title small { display:block; }
-.event-config-race-card-title strong { color:#164238; font-size:11px; }
-.event-config-race-card-title small { margin-top:4px; color:#84938b; font-size:9px; }
-.event-config-race-form { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.event-config-race-form .event-config-inline-check { flex-direction:row; align-items:center; }
-.event-config-inline-check { display:flex; align-items:center; gap:7px; color:#536b60; font-size:9px; font-weight:700; }
-.event-config-inline-check input { width:auto; min-height:0; accent-color:#0d8065; }
-.event-config-race-actions { display:flex; grid-column:1/-1; align-items:center; justify-content:space-between; gap:12px; }
-.event-config-race-actions .stitch-btn { min-height:32px; padding:0 12px; font-size:9px; }
-.event-config-race-card>.event-admin-delete { display:block; }
-.event-config-add-race { margin-top:14px; border:1px dashed #bdd5c6; border-radius:9px; background:#f6faf7; }
-.event-config-add-race summary { padding:12px 14px; color:#0a654d; font-size:10px; font-weight:900; cursor:pointer; }
-.event-config-add-race[open] summary { border-bottom:1px solid #e1ebe4; }
-.event-config-add-race form { padding:14px; }
+/* Race distances and kit pricing */
+#race-pricing { container-type:inline-size; scroll-margin-top:90px; color:#153c33; }
+#race-pricing *, #race-pricing *::after { box-sizing:border-box; }
+#race-pricing header { flex-wrap:wrap; }
+#race-pricing header h2 { font-size:20px; }
+#race-pricing header p, #race-pricing .pricing-body p { font-size:13px; color:#556f66; margin:4px 0; }
+#race-pricing .stitch-btn { font-size:13px; min-height:40px; padding:0 16px; }
+#race-pricing .event-admin-delete { font-size:12px; min-height:36px; margin:0; }
+#race-pricing .pricing-box, #race-pricing [role=alert] { scroll-margin-top:90px; }
+.pricing-box { border:1px solid #dae6e0; border-radius:12px; margin-block:12px; }
+.pricing-box[open] { border-color:#9cc8b8; }
+.pricing-box summary { list-style:none; display:flex; align-items:center; gap:14px; padding:16px; font-size:15px; font-weight:800; cursor:pointer; overflow-wrap:anywhere; border-radius:11px; }
+.pricing-box summary::-webkit-details-marker { display:none; }
+.pricing-box summary:hover, .pricing-box[open]>summary, .pricing-defaults>summary { background:#f2f8f5; }
+.pricing-box>summary::after { content:''; width:9px; height:9px; flex:none; border:solid #286554; border-width:0 2px 2px 0; transform:rotate(45deg); margin-inline-start:auto; margin-block-end:4px; }
+.pricing-box[open]>summary::after { transform:rotate(225deg); margin-block:4px 0; }
+#new-distance:not([open]) { display:none; }
+.pricing-box[open]>summary { border-radius:11px 11px 0 0; border-bottom:1px solid #dce9e2; }
+.distance-badge { padding:10px 12px; border-radius:9px; background:#064b3e; color:white; font-weight:800; text-align:center; min-width:72px; max-width:24%; }
+.distance-info { flex:1 1 25%; }
+.pricing-box small { display:block; color:#607a70; font-size:12px; font-weight:500; margin-top:5px; }
+.kit-overview { display:flex; gap:6px; flex-wrap:wrap; flex:1 1 40%; justify-content:end; }
+.kit-overview span, .kit-total { padding:6px 10px; font-weight:600; color:#436359; background:#f1f5f3; font-size:12px; border-radius:7px; }
+.kit-overview bdi { margin-inline-start:6px; color:#064b3e; font-weight:800; white-space:nowrap; }
+.pricing-box .event-admin-race-state { font-size:12px; padding:6px 10px; }
+.pricing-body { padding:18px; }
+.distance-fields { display:grid; gap:16px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.pricing-box label { min-width:0; display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:700; color:#36574e; }
+.pricing-box input:not([type=checkbox]), .pricing-box select { width:100%; min-width:0; height:42px; padding:8px 11px; border-radius:8px; border:1px solid #cfded7; background:white; color:#143b33; font:inherit; font-size:14px; font-weight:500; }
+.pricing-box :is(input,select,summary):focus-visible { outline:2px solid #168563; outline-offset:2px; }
+.pricing-box label.pricing-check { flex-direction:row; align-items:center; gap:10px; cursor:pointer; min-height:42px; overflow-wrap:anywhere; }
+.pricing-box input[type=checkbox] { width:18px; height:18px; min-height:0; flex:none; accent-color:#00604e; margin:0; padding:0; cursor:pointer; }
+.distance-actions, .kit-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.distance-actions { margin-top:18px; justify-content:space-between; }
+.pricing-body h3, .kit-choices legend { font-size:16px; font-weight:800; padding:0; margin:0; }
+.pricing-body h3 { margin:24px 0 12px; }
+.kit-choices { margin:22px 0 0; padding:0; min-width:0; border:0; }
+.kit-choices .kit-total { margin-inline-start:6px; }
+.kit-choice, .kit-editor { display:grid; gap:14px; align-items:center; border:1px solid #e1ebe5; border-radius:10px; padding:12px 14px; margin-top:10px; }
+.kit-choice { grid-template-columns:minmax(0,1fr) minmax(108px,22%); background:#f7fbf9; }
+.kit-choice:has(:disabled) { background:#fff; }
+.kit-choice input:disabled { background:#f2f4f3; color:#75857f; }
+.kit-editor { grid-template-columns:minmax(0,2fr) minmax(105px,1fr) minmax(120px,1.3fr) auto auto; align-items:end; }
+.pricing-defaults .kit-editor { grid-template-columns:minmax(0,2fr) minmax(135px,1fr) minmax(120px,1.4fr) auto; }
+.extra-kit summary { color:#00604e; font-size:13px; margin-top:8px; padding:12px 0; }
+@container (max-width:840px) {
+    .kit-editor, .pricing-defaults .kit-editor, .distance-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .kit-actions { grid-column:1/-1; }
+    .pricing-box>summary { flex-wrap:wrap; gap:10px; padding:14px; }
+    .kit-overview { flex-basis:100%; order:1; justify-content:start; }
+    .kit-overview:empty { display:none; }
+}
+@container (max-width:500px) {
+    .pricing-body { padding:12px; }
+    .pricing-box>summary { padding:12px; font-size:14px; }
+    .distance-badge { min-width:0; padding:8px; }
+    .distance-info { flex-basis:40%; }
+    .kit-editor, .pricing-defaults .kit-editor, .distance-fields { grid-template-columns:minmax(0,1fr); gap:10px; }
+    .kit-choice { padding:10px; gap:8px; }
+    .kit-actions, .distance-actions { align-items:stretch; flex-direction:column; }
+    .pricing-box input:not([type=checkbox]), .pricing-box select { font-size:16px; }
+}
 .event-config-toggle-form { display:grid; gap:8px; }
 .event-config-toggle { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:12px 14px; border:1px solid #e2ebe5; border-radius:9px; }
 .event-config-toggle>span:first-child strong,.event-config-toggle>span:first-child small { display:block; }
@@ -194,8 +239,8 @@
 [dir="rtl"] .event-config-tabs button { text-align:right; }
 [dir="rtl"] .event-config-switch i:after { left:auto; right:3px; }
 [dir="rtl"] .event-config-switch input:checked+i:after { transform:translateX(-16px); }
-@media (max-width:1000px) { .event-admin-workspace { grid-template-columns:1fr; } .event-config-race-form { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media (max-width:700px) { .event-admin-stats { grid-template-columns:1fr; } .event-admin-stats article { min-height:78px; } .event-admin-current-item { grid-template-columns:62px minmax(0,1fr) 14px; gap:9px; padding:8px; } .event-admin-current-item.selected { padding:7px; } .event-admin-current-item>img { width:62px; height:64px; } .event-admin-current-title { align-items:flex-start; flex-direction:column; gap:5px; } .event-admin-distance-row { grid-template-columns:1fr auto; } .event-admin-price-summary { grid-column:1; } .event-admin-race-state { grid-column:2; grid-row:1/3; } .event-config-heading-actions { align-items:flex-start; flex-direction:column; } .event-config-layout { grid-template-columns:1fr; } .event-config-tabs { flex-direction:row; overflow:auto; } .event-config-tabs button { flex-shrink:0; white-space:nowrap; } .event-config-form-grid,.event-config-race-form,.event-config-qr-grid,.event-admin-status-grid { grid-template-columns:1fr; } .event-config-form-grid label.wide { grid-column:auto; } .event-config-panel { padding:15px; } .event-config-race-actions { align-items:flex-start; flex-direction:column; } }
+@media (max-width:1000px) { .event-admin-workspace { grid-template-columns:1fr; } }
+@media (max-width:700px) { .event-admin-stats { grid-template-columns:1fr; } .event-admin-stats article { min-height:78px; } .event-admin-current-item { grid-template-columns:62px minmax(0,1fr) 14px; gap:9px; padding:8px; } .event-admin-current-item.selected { padding:7px; } .event-admin-current-item>img { width:62px; height:64px; } .event-admin-current-title { align-items:flex-start; flex-direction:column; gap:5px; } .event-admin-distance-row { grid-template-columns:1fr auto; } .event-admin-price-summary { grid-column:1; } .event-admin-race-state { grid-column:2; grid-row:1/3; } .event-config-heading-actions { align-items:flex-start; flex-direction:column; } .event-config-layout { grid-template-columns:1fr; } .event-config-tabs { flex-direction:row; overflow:auto; } .event-config-tabs button { flex-shrink:0; white-space:nowrap; } .event-config-form-grid,.event-config-qr-grid,.event-admin-status-grid { grid-template-columns:1fr; } .event-config-form-grid label.wide { grid-column:auto; } .event-config-panel { padding:15px; } }
 [dir="rtl"] .event-admin-year { left:auto; right:11px; }
 [dir="rtl"] .event-admin-status { right:auto; left:11px; }
 [dir="rtl"] .event-admin-photo-image>span { left:auto; right:8px; }

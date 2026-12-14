@@ -24,20 +24,53 @@ class EventInvitationAdminTest extends TestCase
         $event = Event::where('slug', 'custom-event')->firstOrFail();
         $this->assertCount(0, $event->races);
         $this->assertSame(['team-pack', 'supporter'], $event->kitTemplates()->orderBy('id')->pluck('kit_type')->all());
-        $raceData = ['name' => 'Five', 'slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500];
+        [$team, $supporter] = $event->kitTemplates()->orderBy('id')->get();
+        $raceData = [
+            'name' => 'Five', 'slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500,
+            'kit_ids' => [$team->id], 'kit_prices' => [$team->id => '325.50', $supporter->id => '0'],
+        ];
         $this->post(route('admin.events.races.store', $event), $raceData)->assertSessionHasNoErrors();
         $race = $event->races()->firstOrFail();
         $this->assertSame(500, $race->next_bib_number);
         $kit = $race->kitPrices()->where('kit_type', 'team-pack')->firstOrFail();
         $this->assertSame('Team pack', $kit->label);
         $this->assertTrue($kit->needsShirt());
-        $this->assertSame('350.00', $kit->price);
+        $this->assertSame('325.50', $kit->price);
+        $this->assertCount(1, $race->kitPrices);
+        $this->assertSame('350.00', $team->fresh()->price);
         $this->put(route('admin.events.races.kits.update', [$event, $race, $kit]), ['label' => 'Team pack', 'price' => 400, 'requires_shirt' => 1, 'is_active' => 1])->assertSessionHasNoErrors();
         $raceData['name'] = 'Ten'; $raceData['slug'] = 'ten'; $raceData['distance_label'] = '10 KM';
+        $raceData['kit_ids'] = [$supporter->id, $team->id];
+        $raceData['kit_prices'] = [$team->id => '350', $supporter->id => '85.25'];
         $this->post(route('admin.events.races.store', $event), $raceData)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('race_kit_prices', ['race_id' => $event->races()->where('slug', 'ten')->value('id'), 'kit_type' => 'supporter', 'price' => 85.25]);
         $this->assertSame('350.00', $event->races()->where('slug', 'ten')->firstOrFail()->kitPrices()->where('kit_type', 'team-pack')->firstOrFail()->price);
         $this->assertSame('400.00', $kit->fresh()->price);
         $this->get(route('admin.events.configure', $event))->assertOk()->assertSee('Default kits for new distances')->assertDontSee('Full kit price (optional)');
+    }
+
+    public function test_distance_selection_checks_event_ownership_and_prices_before_saving(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $event = Event::create(['title' => 'Race', 'slug' => 'test-price', 'event_year' => 2027]);
+        $other = Event::create(['title' => 'Other', 'slug' => 'other-price', 'event_year' => 2027]);
+        $data = ['name' => 'Five', 'slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500];
+        $url = route('admin.events.races.store', $event);
+        $kit = ['kit_type' => 'vip', 'label' => 'VIP', 'price' => 100];
+        $id = $event->kitTemplates()->create($kit)->id;
+        $foreign = $other->kitTemplates()->create($kit)->id;
+        $this->post($url, $data)->assertSessionHasErrors('kit_ids');
+        $this->post($url, $data + ['kit_ids' => [$foreign], 'kit_prices' => [$foreign => 90]])->assertSessionHasErrors('kit_ids.0');
+        $this->post($url, $data + ['kit_ids' => [$id, $id], 'kit_prices' => [$id => 90]])->assertSessionHasErrors('kit_ids.0');
+        foreach ([null, 1, '1.001', -1, '2.555'] as $invalid) {
+            $this->post($url, $data + ['kit_ids' => [$id], 'kit_prices' => [$id => $invalid]])->assertSessionHasErrors("kit_prices.$id");
+        }
+        $this->assertFalse($event->races()->exists());
+        $event->update(['free_registration' => true]);
+        $this->post($url, $data + ['kit_ids' => [$id], 'kit_prices' => [$id => 0]])->assertSessionHasNoErrors();
+        $this->assertSame('0.00', $event->races()->firstOrFail()->kitPrices()->firstOrFail()->price);
+        $this->post($url, [...$data, 'slug' => 'draft', 'is_active' => 0])->assertSessionHasNoErrors();
+        $this->assertCount(0, $event->races()->where('slug', 'draft')->firstOrFail()->kitPrices);
     }
 
     public function test_kit_defaults_validate_prices_and_are_scoped_without_changing_existing_races(): void

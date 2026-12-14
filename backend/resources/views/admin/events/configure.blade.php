@@ -4,7 +4,7 @@
 @section('section', __('Events'))
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/kfs-admin-events.css') }}?v=20261108-multievent-1">
+    <link rel="stylesheet" href="{{ asset('css/kfs-admin-events.css') }}?v=20261214-distance-kits">
 @endpush
 
 @section('content')
@@ -69,83 +69,7 @@
         </form>
     </section>
 
-    <section class="event-config-panel" data-event-panel="race-pricing" role="tabpanel" hidden id="race-pricing">
-        <header><div><h2>{{ __('Race distances & pricing') }}</h2><p>{{ __('Each distance and price belongs only to :event.', ['event' => $event->translated('title')]) }}</p></div><span class="event-admin-count-pill">{{ $event->races->count() }} {{ __('distances') }}</span></header>
-        <details class="event-config-add-race">
-            <summary>{{ __('Default kits for new distances') }} ({{ $event->kitTemplates->count() }})</summary>
-            <p>{{ __('These defaults are copied to new distances. Changes here do not affect existing distances or registrations.') }}</p>
-            @foreach($event->kitTemplates as $template)
-                <form method="POST" action="{{ route('admin.events.kit-templates.update', [$event, $template]) }}" class="event-config-race-form">@csrf @method('PUT')
-                    <label><span>{{ __('Kit name') }}</span><input name="label" value="{{ $template->label }}" required maxlength="100"></label>
-                    <label><span>{{ __('Default price (EGP)') }}</span><input name="price" type="number" min="{{ ($event->invitation_required || $event->free_registration) ? 0 : 1.01 }}" max="1000000" step="0.01" value="{{ $template->price }}" required></label>
-                    <label><input type="checkbox" name="requires_shirt" value="1" @checked($template->requires_shirt)> {{ __('T-shirt size required') }}</label>
-                    <button class="stitch-btn stitch-btn-secondary">{{ __('Save default') }}</button>
-                </form>
-                <form method="POST" action="{{ route('admin.events.kit-templates.destroy', [$event, $template]) }}" onsubmit="return confirm('{{ __('Remove this default from future distances?') }}')">@csrf @method('DELETE')<button class="event-admin-delete">{{ __('Remove default') }}</button></form>
-            @endforeach
-            <form method="POST" action="{{ route('admin.events.kit-templates.store', $event) }}" class="event-config-race-form">@csrf
-                <label><span>{{ __('Kit name') }}</span><input name="label" required maxlength="100"></label>
-                <label><span>{{ __('Default price (EGP)') }}</span><input name="price" type="number" min="{{ ($event->invitation_required || $event->free_registration) ? 0 : 1.01 }}" max="1000000" step="0.01" required></label>
-                <label><input type="checkbox" name="requires_shirt" value="1"> {{ __('T-shirt size required') }}</label>
-                <button class="stitch-btn stitch-btn-primary">{{ __('Add default kit') }}</button>
-            </form>
-        </details>
-        <div class="event-config-race-list">
-            @forelse ($event->races as $race)
-                <article class="event-config-race-card">
-                    <div class="event-config-race-card-title"><div><strong>{{ $race->distance_label }} · {{ $race->name }}</strong><small>{{ $race->registrations_count }} {{ __('registrations') }} · {{ __('Bib numbers start at') }} {{ $race->bib_number_start }}</small></div><span class="event-admin-race-state {{ $race->is_active ? 'on' : 'off' }}">{{ $race->is_active ? __('Active') : __('Paused') }}</span></div>
-                    <form method="POST" action="{{ route('admin.events.races.update', ['event' => $event, 'race' => $race]) }}" class="event-config-race-form">
-                        @csrf @method('PUT')
-                        <label><span>{{ __('Race name') }}</span><input name="name" value="{{ $race->name }}" required></label>
-                        <label><span>{{ __('Race slug') }}</span><input name="slug" value="{{ $race->slug }}" required></label>
-                        <label><span>{{ __('Distance label') }}</span><input name="distance_label" value="{{ $race->distance_label }}" required></label>
-                        <label><span>{{ __('Category') }}</span><select name="category_type"><option value="individual" @selected($race->category_type === 'individual')>{{ __('Individual') }}</option><option value="family" @selected($race->category_type === 'family')>{{ __('Family') }}</option><option value="para" @selected($race->category_type === 'para')>{{ __('Para race') }}</option></select></label>
-                        <label><span>{{ __('Bib number start') }}</span><input type="number" name="bib_number_start" min="1" value="{{ $race->bib_number_start }}" required></label>
-                        <label><span>{{ __('Sort order') }}</span><input type="number" name="sort_order" min="0" value="{{ $race->sort_order }}" required></label>
-                        <div class="event-config-race-actions"><label class="event-config-inline-check"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked($race->is_active)> {{ __('Available for registration') }}</label><button class="stitch-btn stitch-btn-secondary" type="submit">{{ __('Save distance') }}</button></div>
-                    </form>
-                    <h4>{{ __('Kits for this distance') }}</h4>
-                    @foreach($race->kitPrices as $kit)
-                        <form method="POST" action="{{ route('admin.events.races.kits.update', [$event, $race, $kit]) }}" class="event-config-race-form">@csrf @method('PUT')
-                            <label><span>{{ __('Kit name') }}</span><input name="label" value="{{ $kit->label ?: ucfirst($kit->kit_type) . ' Kit' }}" required maxlength="100"></label>
-                            <label><span>{{ __('Price (EGP)') }}</span><input name="price" type="number" min="{{ ($event->invitation_required || $event->free_registration) ? 0 : 1.01 }}" step="0.01" value="{{ $kit->price }}" required></label>
-                            <label><input type="checkbox" name="requires_shirt" value="1" @checked($kit->needsShirt())> {{ __('T-shirt size required') }}</label>
-                            <label><input type="checkbox" name="is_active" value="1" @checked($kit->is_active)> {{ __('Active') }}</label><button class="stitch-btn stitch-btn-secondary">{{ __('Save kit') }}</button>
-                        </form>
-                    @endforeach
-                    <details><summary>＋ {{ __('Add kit') }}</summary><form method="POST" action="{{ route('admin.events.races.kits.store', [$event, $race]) }}" class="event-config-race-form">@csrf
-                        <label><span>{{ __('Kit code') }}</span><input name="kit_type" required maxlength="20" pattern="[A-Za-z0-9_-]+"></label><label><span>{{ __('Kit name') }}</span><input name="label" required maxlength="100"></label><label><span>{{ __('Price (EGP)') }}</span><input name="price" type="number" min="{{ ($event->invitation_required || $event->free_registration) ? 0 : 1.01 }}" step="0.01" required></label><label><input type="checkbox" name="requires_shirt" value="1"> {{ __('T-shirt size required') }}</label><button class="stitch-btn stitch-btn-primary">{{ __('Add kit') }}</button>
-                    </form></details>
-                    @if ($race->registrations_count === 0)
-                        <form method="POST" action="{{ route('admin.events.races.destroy', ['event' => $event, 'race' => $race]) }}" onsubmit="return confirm('{{ __('Remove this distance from the event?') }}')">@csrf @method('DELETE')<button class="event-admin-delete" type="submit">{{ __('Remove distance') }}</button></form>
-                    @endif
-                </article>
-            @empty
-                <div class="event-admin-empty-distance">{{ __('No race distances have been added to this event yet.') }}</div>
-            @endforelse
-        </div>
-        <details class="event-config-add-race" @if ($errors->any() || $event->races->isEmpty()) open @endif>
-            <summary>＋ {{ __('Add a distance to this event') }}</summary>
-            <form method="POST" action="{{ route('admin.events.races.store', $event) }}" class="event-config-race-form">
-                @csrf
-                <label><span>{{ __('Race name') }}</span><input name="name" placeholder="Half Marathon" required></label>
-                    <label><span>{{ __('Race slug') }}</span><input name="slug" placeholder="half-marathon" required></label>
-                <label><span>{{ __('Distance label') }}</span><input name="distance_label" placeholder="21 KM" required></label>
-                <label><span>{{ __('Category') }}</span><select name="category_type"><option value="individual">{{ __('Individual') }}</option><option value="family">{{ __('Family') }}</option><option value="para">{{ __('Para race') }}</option></select></label>
-                <label><span>{{ __('Bib number start') }}</span><input type="number" name="bib_number_start" min="1" placeholder="2121" required></label>
-                <label><span>{{ __('Sort order') }}</span><input type="number" name="sort_order" min="0" value="0"></label>
-                @if($event->kitTemplates->isNotEmpty())
-                    <p>{{ __('Default kits will be added automatically. You can adjust them for this distance after saving.') }}</p>
-                @else
-                    <p>{{ __('Add default kits above to use custom kits, or enter a legacy kit price below.') }}</p>
-                    <label><span>{{ __('Full kit price (optional)') }}</span><input type="number" name="full_price" min="{{ ($event->invitation_required || $event->free_registration) ? 0 : 1.01 }}" step="0.01" placeholder="650"></label>
-                    <label><span>{{ __('Basic kit price (optional)') }}</span><input type="number" name="basic_price" min="{{ ($event->invitation_required || $event->free_registration) ? 0 : 1.01 }}" step="0.01" placeholder="450"></label>
-                @endif
-                <label class="event-config-inline-check"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" checked> {{ __('Available for registration') }}</label>
-                <div class="event-config-actions"><button class="stitch-btn stitch-btn-primary" type="submit">{{ __('Add distance') }}</button></div>
-            </form>
-        </details>
-    </section>
+    @include('admin.events.race-pricing')
 
     <section class="event-config-panel" data-event-panel="registration" role="tabpanel" hidden>
         <header><div><h2>{{ __('Registration controls') }}</h2><p>{{ __('Open or close signups for this event without affecting other events.') }}</p></div></header>
@@ -208,8 +132,42 @@
         if (history.replaceState) history.replaceState(null, '', `#${name}`);
     };
     tabs.forEach(tab => tab.addEventListener('click', () => activate(tab.dataset.eventTab)));
-    const requestedPanel = window.location.hash.replace('#', '');
+    const pricing = document.getElementById('race-pricing');
+    const requestedPanel = pricing.dataset.resume ? 'race-pricing' : window.location.hash.slice(1);
     if (tabs.some(tab => tab.dataset.eventTab === requestedPanel)) activate(requestedPanel);
+    if (requestedPanel === 'race-pricing') {
+        (pricing.querySelector('[role="alert"], details[open]') || pricing).scrollIntoView({block: 'start'});
+    }
+
+    const addDistance = pricing.querySelector('#new-distance');
+    const addButton = pricing.querySelector('#add-distance-button');
+    const syncAddButton = () => {
+        addButton.setAttribute('aria-expanded', String(addDistance.open));
+        addButton.textContent = addDistance.open ? @js(__('Close form')) : @js(__('＋ Add distance'));
+    };
+    addButton.addEventListener('click', () => {
+        addDistance.open = !addDistance.open;
+        if (addDistance.open) addDistance.querySelector('[name="name"]').focus();
+    });
+    addDistance.addEventListener('toggle', syncAddButton);
+    syncAddButton();
+    const choices = [...addDistance.querySelectorAll('[name="kit_ids[]"]')];
+    if (choices.length) {
+        const active = addDistance.querySelector('[type="checkbox"][name="is_active"]');
+        const syncKits = () => {
+            choices.forEach(choice => {
+                const price = choice.closest('.kit-choice').querySelector('[type="number"]');
+                price.disabled = !choice.checked;
+                price.required = choice.checked;
+            });
+            const count = choices.filter(choice => choice.checked).length;
+            addDistance.querySelector('[data-selected-count]').textContent = count;
+            choices[0].setCustomValidity(active.checked && !count ? @js(__('Select at least one kit for an active distance.')) : '');
+        };
+        addDistance.addEventListener('change', syncKits);
+        window.addEventListener('pageshow', syncKits);
+        syncKits();
+    }
 })();
 </script>
 @endpush

@@ -31,7 +31,8 @@ class AdminEventController
             'requires_shirt' => ['nullable', 'boolean'],
         ]);
         $event->kitTemplates()->create([...$data, 'requires_shirt' => $request->boolean('requires_shirt')]);
-        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')->with('success', __('Default kit added for new distances.'));
+        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')
+            ->with('pricing_section', 'templates')->with('success', __('Default kit added for new distances.'));
     }
 
     public function updateKitTemplate(Request $request, Event $event, EventKitTemplate $template)
@@ -43,14 +44,16 @@ class AdminEventController
             'requires_shirt' => ['nullable', 'boolean'],
         ]);
         $template->update([...$data, 'requires_shirt' => $request->boolean('requires_shirt')]);
-        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')->with('success', __('Default kit saved for new distances.'));
+        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')
+            ->with('pricing_section', 'templates')->with('success', __('Default kit saved for new distances.'));
     }
 
     public function destroyKitTemplate(Event $event, EventKitTemplate $template)
     {
         abort_unless((int) $template->event_id === (int) $event->id, 404);
         $template->delete();
-        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')->with('success', __('Default kit removed from future distances.'));
+        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')
+            ->with('pricing_section', 'templates')->with('success', __('Default kit removed from future distances.'));
     }
 
     public function storeKit(Request $request, Event $event, Race $race)
@@ -58,7 +61,8 @@ class AdminEventController
         abort_unless($race->event_id === $event->id, 404);
         $data = $request->validate(['kit_type' => ['required', 'alpha_dash', 'max:20', Rule::unique('race_kit_prices', 'kit_type')->where('race_id', $race->id)], 'label' => ['required', 'string', 'max:100'], 'price' => ['required', 'numeric', ($event->free_registration || $event->invitation_required) ? 'min:0' : 'gt:1', 'max:1000000'], 'requires_shirt' => ['nullable', 'boolean']]);
         $race->kitPrices()->create([...$data, 'currency' => 'EGP', 'is_active' => true, 'requires_shirt' => $request->boolean('requires_shirt')]);
-        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')->with('success', __('Kit added.'));
+        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')
+            ->with('pricing_section', 'race-'.$race->id)->with('success', __('Kit added.'));
     }
 
     public function updateKit(Request $request, Event $event, Race $race, RaceKitPrice $kit)
@@ -72,7 +76,8 @@ class AdminEventController
             $race->registrations()->where('kit_type', $kit->kit_type)->whereNull('kit_label')->update(['kit_label' => $kit->label ?: ucfirst($kit->kit_type) . ' Kit']);
             $lockedKit->update([...$data, 'is_active' => $request->boolean('is_active'), 'requires_shirt' => $request->boolean('requires_shirt')]);
         });
-        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')->with('success', __('Kit saved.'));
+        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')
+            ->with('pricing_section', 'race-'.$race->id)->with('success', __('Kit saved.'));
     }
     public function switchEvent(Request $request)
     {
@@ -191,35 +196,64 @@ class AdminEventController
 
     public function storeRace(Request $request, Event $event)
     {
-        $data = $request->validate([
+        $templates = $event->kitTemplates()->get()->keyBy('id');
+        $active = $request->boolean('is_active', true);
+        $minimum = ($event->invitation_required || $event->free_registration) ? 'min:0' : 'min:1.01';
+        $priceRules = ['numeric', 'decimal:0,2', $minimum, 'max:1000000'];
+        $rules = [
             'name' => ['required', 'string', 'max:120'],
             'slug' => ['required', 'string', 'max:120', 'alpha_dash', Rule::unique('races', 'slug')->where('event_id', $event->id)],
             'distance_label' => ['required', 'string', 'max:40'],
             'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['nullable', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
-            'basic_price' => ['nullable', 'numeric', ($event->invitation_required || $event->free_registration) ? 'min:0' : 'gt:1', 'max:1000000'],
-        ]);
+            'is_active' => ['sometimes', 'boolean'],
+        ];
+        $attributes = [];
+        if ($templates->isNotEmpty()) {
+            $rules['kit_ids'] = [$active ? 'required' : 'sometimes', 'array', 'list'];
+            $rules['kit_ids.*'] = ['integer', 'distinct', Rule::in($templates->keys()->all())];
+            $rules['kit_prices'] = ['sometimes', 'array:'.$templates->keys()->implode(',')];
+            foreach ($templates as $template) {
+                if (in_array($template->id, (array) $request->input('kit_ids', []))) {
+                    $rules["kit_prices.$template->id"] = ['required', ...$priceRules];
+                    $attributes["kit_prices.$template->id"] = __('Price for :kit', ['kit' => $template->label]);
+                }
+            }
+        } else {
+            $rules['kit_ids'] = $rules['kit_prices'] = ['prohibited'];
+            $rules['full_price'] = $rules['basic_price'] = ['nullable', ...$priceRules];
+        }
 
-        $templates = $event->kitTemplates()->get();
-        if (! ($event->invitation_required || $event->free_registration) && $templates->contains(fn ($kit) => $kit->price <= 1)) return back()->withErrors(['kit' => __('Paid kit prices must be greater than 1 EGP. Update the event kit defaults first.')])->withInput();
-        if ($request->boolean('is_active', true) && $templates->isEmpty() && ! isset($data['full_price']) && ! isset($data['basic_price'])) return back()->withErrors(['kit' => __('Add at least one kit price or leave the distance inactive.')])->withInput();
-        DB::transaction(function () use ($event, $data, $request, $templates) {
+        $data = $request->validate($rules, [
+            'kit_ids.required' => __('Select at least one kit for an active distance.'),
+            'kit_ids.*.in' => __('Choose kits from this event only.'),
+        ], $attributes);
+        if ($active && $templates->isEmpty() && ! isset($data['full_price']) && ! isset($data['basic_price'])) {
+            return back()->withErrors(['kit' => __('Add at least one kit price or leave the distance inactive.')])->withInput();
+        }
+        $race = DB::transaction(function () use ($event, $data, $active, $templates) {
             $race = $event->races()->create([
                 'name' => trim($data['name']),
                 'slug' => strtolower($data['slug']),
                 'distance_label' => trim($data['distance_label']),
                 'category_type' => $data['category_type'],
                 'sort_order' => $data['sort_order'] ?? ((int) $event->races()->max('sort_order') + 1),
-                'is_active' => $request->boolean('is_active', true),
+                'is_active' => $active,
                 'bib_number_start' => $data['bib_number_start'],
                 'next_bib_number' => $data['bib_number_start'],
             ]);
 
             if ($templates->isNotEmpty()) {
-                foreach ($templates as $template) {
-                    $race->kitPrices()->create(['kit_type' => $template->kit_type, 'label' => $template->label, 'requires_shirt' => $template->requires_shirt, 'price' => $template->price, 'currency' => 'EGP', 'is_active' => true]);
+                foreach ($templates->only($data['kit_ids'] ?? []) as $template) {
+                    $race->kitPrices()->create([
+                        'kit_type' => $template->kit_type,
+                        'label' => $template->label,
+                        'requires_shirt' => $template->requires_shirt,
+                        'price' => $data['kit_prices'][$template->id],
+                        'currency' => 'EGP',
+                        'is_active' => true,
+                    ]);
                 }
             } else {
                 foreach (['full' => $data['full_price'] ?? null, 'basic' => $data['basic_price'] ?? null] as $kit => $price) {
@@ -227,9 +261,12 @@ class AdminEventController
                     $race->kitPrices()->create(['kit_type' => $kit, 'price' => $price, 'currency' => 'EGP', 'is_active' => true]);
                 }
             }
+            return $race;
         });
 
-        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')->with('success', __('Race distance and prices added to this event.'));
+        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')
+            ->with('pricing_section', 'race-'.$race->id)
+            ->with('success', __('Race distance and prices added to this event.'));
     }
 
     public function updateRace(Request $request, Event $event, Race $race)
@@ -249,7 +286,7 @@ class AdminEventController
         DB::transaction(function () use ($race, $data, $request) {
             $activeKitTypes = $race->kitPrices()->where('is_active', true)->pluck('kit_type')->unique();
             if ($request->boolean('is_active') && $activeKitTypes->isEmpty()) {
-                abort(422, __('An active race needs at least one active kit.'));
+                throw \Illuminate\Validation\ValidationException::withMessages(['kit' => __('An active race needs at least one active kit.')]);
             }
 
             $nextBibNumber = max((int) $race->next_bib_number, (int) $data['bib_number_start'], (int) $race->registrations()->max('bib_number') + 1);
@@ -264,7 +301,8 @@ class AdminEventController
 
         });
 
-        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')->with('success', __('Event race settings saved.'));
+        return redirect()->to(route('admin.events.configure', $event).'#race-pricing')
+            ->with('pricing_section', 'race-'.$race->id)->with('success', __('Event race settings saved.'));
     }
 
     public function destroyRace(Event $event, Race $race)

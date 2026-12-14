@@ -60,8 +60,6 @@
             </div>
             <div class="kfs-event-race-grid">
                 @forelse ($races as $race)
-                    @php($fullPrice = $race->kitPrices->firstWhere('kit_type', 'full'))
-                    @php($basicPrice = $race->kitPrices->firstWhere('kit_type', 'basic'))
                     <article class="kfs-event-race-card">
                         <div class="kfs-event-race-photo" style="--event-race-photo: url('{{ \App\Support\SiteMedia::url('event', 'race-card-' . $race->slug, \App\Support\SiteMedia::url('event', 'race-default', asset('images/kfs-runners-hero.png'))) }}')"><span>{{ $race->distance_label }}</span></div>
                         <div class="kfs-event-race-copy">
@@ -76,7 +74,10 @@
                                 @endif
                             </p>
                             <div class="kfs-event-price-list">
-                                @foreach ($race->kitPrices as $kit)<span>{{ $kit->label ?: ucfirst($kit->kit_type) . ' Kit' }} <b>{{ $kit->currency }} {{ number_format((($currentEvent?->free_registration || $currentEvent?->invitation_required) ? 0 : (float) $kit->price), 0) }}</b></span>@endforeach
+                                @foreach ($race->kitPrices as $kit)
+                                    @php($amount = ($currentEvent?->free_registration || $currentEvent?->invitation_required) ? 0 : (float) $kit->price)
+                                    <span>{{ $kit->label ?: ucfirst($kit->kit_type) . ' Kit' }} <b>{{ $kit->currency }} {{ number_format($amount, $amount == (int) $amount ? 0 : 2) }}</b></span>
+                                @endforeach
                             </div>
                             <a class="kfs-event-race-link" href="{{ route('register', ['race' => $race->slug]) }}" aria-label="{{ __('Register for the :race marathon', ['race' => $race->name]) }}">{{ __('Register for this race') }} <span aria-hidden="true">→</span></a>
                         </div>
