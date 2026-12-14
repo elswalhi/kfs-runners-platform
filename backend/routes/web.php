@@ -132,6 +132,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/events/{event}/invitations/generated', [AdminEventInvitationController::class, 'generated'])->name('events.invitations.generated');
         Route::patch('/events/{event}/invitations/{invitation}/revoke', [AdminEventInvitationController::class, 'revoke'])->name('events.invitations.revoke');
         Route::put('/events/{event}/settings', [AdminEventController::class, 'updateSettings'])->name('events.settings.update');
+        Route::post('/events/{event}/kit-templates', [AdminEventController::class, 'storeKitTemplate'])->name('events.kit-templates.store');
+        Route::put('/events/{event}/kit-templates/{template}', [AdminEventController::class, 'updateKitTemplate'])->name('events.kit-templates.update');
+        Route::delete('/events/{event}/kit-templates/{template}', [AdminEventController::class, 'destroyKitTemplate'])->name('events.kit-templates.destroy');
         Route::post('/events/{event}/races', [AdminEventController::class, 'storeRace'])->name('events.races.store');
         Route::post('/events/{event}/races/{race}/kits', [AdminEventController::class, 'storeKit'])->name('events.races.kits.store');
         Route::put('/events/{event}/races/{race}/kits/{kit}', [AdminEventController::class, 'updateKit'])->name('events.races.kits.update');

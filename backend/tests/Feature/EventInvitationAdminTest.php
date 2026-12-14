@@ -13,6 +13,51 @@ class EventInvitationAdminTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_custom_kits_are_created_before_distances_and_copied_independently(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $payload = ['wizard' => 1, 'title' => 'Custom event', 'slug' => 'custom-event', 'event_year' => 2027, 'registration_mode' => 'paid', 'qr_fields' => ['race_number'], 'kits' => [
+            ['label' => 'Team pack', 'price' => 350, 'requires_shirt' => 1],
+            ['label' => 'Supporter', 'price' => 100],
+        ]];
+        $this->post(route('admin.events.store'), $payload)->assertSessionHasNoErrors();
+        $event = Event::where('slug', 'custom-event')->firstOrFail();
+        $this->assertCount(0, $event->races);
+        $this->assertSame(['team-pack', 'supporter'], $event->kitTemplates()->orderBy('id')->pluck('kit_type')->all());
+        $raceData = ['name' => 'Five', 'slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500];
+        $this->post(route('admin.events.races.store', $event), $raceData)->assertSessionHasNoErrors();
+        $race = $event->races()->firstOrFail();
+        $this->assertSame(500, $race->next_bib_number);
+        $kit = $race->kitPrices()->where('kit_type', 'team-pack')->firstOrFail();
+        $this->assertSame('Team pack', $kit->label);
+        $this->assertTrue($kit->needsShirt());
+        $this->assertSame('350.00', $kit->price);
+        $this->put(route('admin.events.races.kits.update', [$event, $race, $kit]), ['label' => 'Team pack', 'price' => 400, 'requires_shirt' => 1, 'is_active' => 1])->assertSessionHasNoErrors();
+        $raceData['name'] = 'Ten'; $raceData['slug'] = 'ten'; $raceData['distance_label'] = '10 KM';
+        $this->post(route('admin.events.races.store', $event), $raceData)->assertSessionHasNoErrors();
+        $this->assertSame('350.00', $event->races()->where('slug', 'ten')->firstOrFail()->kitPrices()->where('kit_type', 'team-pack')->firstOrFail()->price);
+        $this->assertSame('400.00', $kit->fresh()->price);
+        $this->get(route('admin.events.configure', $event))->assertOk()->assertSee('Default kits for new distances')->assertDontSee('Full kit price (optional)');
+    }
+
+    public function test_kit_defaults_validate_prices_and_are_scoped_without_changing_existing_races(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $payload = ['wizard' => 1, 'title' => 'Invalid', 'slug' => 'invalid-custom', 'event_year' => 2027, 'registration_mode' => 'paid', 'qr_fields' => ['race_number'], 'kits' => [['label' => 'Free kit', 'price' => 0]]];
+        $this->post(route('admin.events.store'), $payload)->assertSessionHasErrors('kits.0.price');
+        $this->assertDatabaseMissing('events', ['slug' => 'invalid-custom']);
+        $payload['registration_mode'] = 'free';
+        $this->post(route('admin.events.store'), $payload)->assertSessionHasNoErrors();
+        $event = Event::where('slug', 'invalid-custom')->firstOrFail();
+        $template = $event->kitTemplates()->firstOrFail();
+        $other = Event::create(['title' => 'Other', 'slug' => 'other-scope', 'event_year' => 2027]);
+        $this->put(route('admin.events.kit-templates.update', [$other, $template]), ['label' => 'Invalid', 'price' => 50])->assertNotFound();
+        $manager = User::factory()->create(['role' => 'event_manager']);
+        $manager->raceDayEvents()->attach($other);
+        $this->actingAs($manager)->delete(route('admin.events.kit-templates.destroy', [$event, $template]))->assertForbidden();
+        $this->assertDatabaseHas('event_kit_templates', ['id' => $template->id, 'label' => 'Free kit']);
+    }
+
     public function test_wizard_can_create_event_with_only_one_kit(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.events.store'), ['wizard' => 1, 'title' => 'Single kit', 'slug' => 'single-kit', 'event_year' => 2027, 'registration_mode' => 'free', 'race_name' => 'Five', 'race_slug' => 'five', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500, 'basic_price' => 0, 'qr_fields' => ['race_number']])->assertSessionHasNoErrors();

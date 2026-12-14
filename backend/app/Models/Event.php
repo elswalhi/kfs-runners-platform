@@ -59,6 +59,11 @@ class Event extends Model
         return $this->hasMany(Race::class);
     }
 
+    public function kitTemplates(): HasMany
+    {
+        return $this->hasMany(EventKitTemplate::class);
+    }
+
     public function registrations(): HasManyThrough
     {
         return $this->hasManyThrough(Registration::class, Race::class);

@@ -15,6 +15,39 @@ class InvitationRegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_wizard_kit_and_later_distance_work_through_payment_qr_and_email(): void
+    {
+        $this->actingAs(\App\Models\User::factory()->create(['role' => 'admin']));
+        $this->post(route('admin.events.store'), [
+            'wizard' => 1, 'title' => 'New event', 'slug' => 'new-event', 'event_year' => 2027,
+            'registration_mode' => 'paid', 'is_current' => 1, 'registration_enabled' => 1, 'payments_enabled' => 1,
+            'qr_fields' => ['race_number', 'kit_type', 'tshirt_size'],
+            'kits' => [['label' => 'Team Pack', 'price' => 275, 'requires_shirt' => 1]],
+        ])->assertSessionHasNoErrors();
+        $event = Event::where('slug', 'new-event')->firstOrFail();
+        $this->post(route('admin.events.races.store', $event), [
+            'name' => 'Five', 'slug' => 'invite-run', 'distance_label' => '5 KM', 'category_type' => 'individual', 'bib_number_start' => 500,
+        ])->assertSessionHasNoErrors();
+        config(['easykash.api_key' => 'test-key', 'easykash.hmac_secret' => 'test-secret']);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['redirectUrl' => 'https://easykash.net/pay/test'], 200)]);
+        \Illuminate\Support\Facades\Mail::fake();
+        $payload = $this->payload($event->slug); $payload['kit'] = 'team-pack'; $payload['shirtSize'] = 'L';
+        $this->postJson('/api/registrations', $payload)->assertCreated()->assertJsonPath('data.payment_status', 'pending');
+        $registration = Registration::where('email', 'runner@example.test')->firstOrFail();
+        $this->assertNull($registration->bib_number);
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        $callback = ['ProductCode' => 'race', 'Amount' => '275.00', 'ProductType' => 'race', 'PaymentMethod' => 'card', 'status' => 'PAID', 'easykashRef' => 'gateway-ref', 'customerReference' => $registration->registration_code];
+        $callback['signatureHash'] = hash_hmac('sha512', implode('', $callback), 'test-secret');
+        $this->postJson('/api/payments/easykash/callback', $callback)->assertOk();
+        $registration->refresh();
+        $this->assertSame('paid', $registration->payment_status);
+        $this->assertSame(500, $registration->bib_number);
+        $qr = \App\Services\QrCodeService::buildRunnerPayload($registration);
+        $this->assertStringContainsString('KIT: Team Pack', $qr);
+        $this->assertStringContainsString('T-SHIRT SIZE: L', $qr);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RegistrationDetailsMail::class, fn ($mail) => $mail->details['kit_label'] === 'Team Pack' && count($mail->details['qr_codes']) === 1);
+    }
+
     public function test_custom_paid_kit_callback_assigns_bib_and_sends_correct_qr(): void
     {
         [$event, $race] = $this->eventAndRace();
