@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Event;
+use App\Models\EventInvitation;
 use App\Models\PromoCode;
 use App\Models\Race;
 use App\Models\RaceKitPrice;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Illuminate\Validation\Rule;
@@ -80,6 +82,7 @@ class PublicRegistrationController extends Controller
             'shirtSize' => ['nullable', Rule::requiredIf($request->input('kit') === 'full'), Rule::in(['S', 'M', 'L', 'XL', 'XXL'])],
             'teamName' => ['nullable', 'string', 'max:150'],
             'promoCode' => ['nullable', 'string', 'max:64'],
+            'invitation_token' => ['nullable', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'terms' => ['accepted'],
             'idFile' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
             'runners.*.idFile' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
@@ -109,6 +112,13 @@ class PublicRegistrationController extends Controller
             $raceQuery->where('event_id', $event->id);
         }
         $race = $raceQuery->firstOrFail();
+        if ($race->event && ! $race->event->registration_enabled) {
+            return response()->json(['message' => 'Registration for this event is currently closed.'], 422);
+        }
+        $invitationRequired = (bool) $race->event?->invitation_required;
+        if ($invitationRequired && empty($validated['invitation_token'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['invitation_token' => 'A valid unused invitation is required for this event.']);
+        }
         $price = RaceKitPrice::query()->where('race_id', $race->id)->where('kit_type', $validated['kit'])->where('is_active', true)->first();
         if (! $price) {
             return response()->json(['message' => 'This race and kit option is currently unavailable.'], 422);
@@ -119,7 +129,10 @@ class PublicRegistrationController extends Controller
         $finalAmount = $originalAmount;
         $promo = null;
 
-        if (! empty($validated['promoCode'])) {
+        if ($invitationRequired) {
+            $discountAmount = $originalAmount;
+            $finalAmount = 0.00;
+        } elseif (! empty($validated['promoCode'])) {
             $cleanCode = strtoupper(trim($validated['promoCode']));
             $promo = PromoCode::query()->where('code', $cleanCode)->first();
 
@@ -137,7 +150,17 @@ class PublicRegistrationController extends Controller
 
         // Handle 100% Free Registration (discount reduces price to 0)
         if ($finalAmount == 0.00) {
-            $registration = DB::transaction(function () use ($validated, $race, $price, $documentPath, $promo, $originalAmount, $discountAmount, $bibNumbers, $runnerAccountId) {
+            try {
+            $registration = DB::transaction(function () use ($validated, $race, $price, $documentPath, $promo, $originalAmount, $discountAmount, $bibNumbers, $runnerAccountId, $invitationRequired) {
+                $invitation = null;
+                if ($invitationRequired) {
+                    $invitation = EventInvitation::query()->where('event_id', $race->event_id)
+                        ->where('token_hash', hash('sha256', $validated['invitation_token']))
+                        ->whereNull('used_at')->whereNull('revoked_at')->lockForUpdate()->first();
+                    if (! $invitation) {
+                        throw \Illuminate\Validation\ValidationException::withMessages(['invitation_token' => 'This invitation is invalid, already used, or revoked.']);
+                    }
+                }
                 $registration = Registration::query()->create([
                     'registration_code' => $this->newCode(),
                     'runner_account_id' => $runnerAccountId,
@@ -166,7 +189,7 @@ class PublicRegistrationController extends Controller
 
                 Payment::query()->create([
                     'registration_id' => $registration->id,
-                    'provider' => 'promo_code',
+                    'provider' => $invitationRequired ? 'invitation' : 'promo_code',
                     'amount' => 0.00,
                     'currency' => $price->currency,
                     'status' => 'paid',
@@ -183,13 +206,32 @@ class PublicRegistrationController extends Controller
                     $promo->increment('times_used');
                 }
 
+                if ($invitation) {
+                    $invitation->update(['used_at' => now(), 'registration_id' => $registration->id]);
+                }
+
                 return $registration;
             });
+            } catch (\Throwable $exception) {
+                if ($documentPath) Storage::disk('local')->delete($documentPath);
+                throw $exception;
+            }
 
-            $registrationEmails->sendRegistration($registration);
+            if ($invitationRequired) {
+                try {
+                    $registrationEmails->sendRegistration($registration);
+                } catch (\Throwable $exception) {
+                    Log::warning('Invitation registration confirmation could not be prepared.', [
+                        'registration_id' => $registration->id,
+                        'exception' => $exception::class,
+                    ]);
+                }
+            } else {
+                $registrationEmails->sendRegistration($registration);
+            }
 
             return response()->json([
-                'message' => 'Registration complete! 100% discount applied via promo code.',
+                'message' => $invitationRequired ? 'Registration complete with your invitation.' : 'Registration complete! 100% discount applied via promo code.',
                 'data' => [
                     'id' => $registration->id,
                     'reference' => $registration->registration_code,
@@ -391,6 +433,13 @@ class PublicRegistrationController extends Controller
             $race = $raceQuery->first();
             if (! $race) {
                 return response()->json(['message' => "Race for runner #" . ($index + 1) . " is unavailable."], 422);
+            }
+
+            if ($race->event?->invitation_required) {
+                return response()->json(['message' => 'This event requires one invitation per individual registration.'], 422);
+            }
+            if ($race->event && ! $race->event->registration_enabled) {
+                return response()->json(['message' => 'Registration for this event is currently closed.'], 422);
             }
 
             $price = RaceKitPrice::query()->where('race_id', $race->id)->where('kit_type', $runner['kit'])->where('is_active', true)->first();

@@ -51,7 +51,7 @@
                         <span class="kfs-step-badge">3</span>
                         <span class="kfs-step-title">
                             <small>{{ __('STEP 03') }}</small>
-                            <strong>{{ __('Step 3: Review & Pay') }}</strong>
+                            <strong>{{ $event?->invitation_required ? __('Step 3: Review') : __('Step 3: Review & Pay') }}</strong>
                         </span>
                     </button>
                 </div>
@@ -61,7 +61,7 @@
             @if (session('payment_error')) <div class="form-alert alert-error" role="alert">{{ session('payment_error') }}@if(session('payment_reference')) Registration reference: <strong>{{ session('payment_reference') }}</strong>.@endif</div> @endif
             <div id="payment-return-message" class="form-alert alert-info" role="status" hidden></div>
             <div id="cash-voucher-panel" class="cash-voucher cash-voucher-pending" aria-live="polite" hidden>
-                <span class="cash-voucher-kicker">{{ __('EasyKash payment') }}</span><h3 id="payment-title">{{ __('Checking payment status') }}</h3><p id="payment-description">We are checking the signed EasyKash confirmation. Keep your registration reference.</p>
+                <span class="cash-voucher-kicker">{{ $event?->invitation_required ? __('Free registration') : __('EasyKash payment') }}</span><h3 id="payment-title">{{ __('Checking payment status') }}</h3><p id="payment-description">{{ $event?->invitation_required ? __('Checking your registration.') : __('We are checking the signed EasyKash confirmation. Keep your registration reference.') }}</p>
                 <div id="voucher-box" class="cash-voucher-code" hidden>
                     <div class="cash-voucher-code-details">
                         <span id="voucher-label" class="cash-voucher-code-label"></span>
@@ -72,7 +72,7 @@
                     <button type="button" id="copy-voucher" class="kfs-copy-btn">{{ __('Copy') }}</button>
                 </div>
                 <div class="cash-voucher-meta"><span>Registration reference</span><b id="payment-reference"></b><span>Payment status</span><b id="payment-status">Confirming</b></div>
-                <small class="cash-voucher-note">{{ __('Your payment status will update automatically after EasyKash confirms it. Keep your registration reference; do not submit another registration.') }}</small>
+                <small class="cash-voucher-note">{{ $event?->invitation_required ? __('Keep your registration reference; do not submit another registration.') : __('Your payment status will update automatically after EasyKash confirms it. Keep your registration reference; do not submit another registration.') }}</small>
             </div>
 
             <form class="runner-form" method="POST" action="{{ route('register.store') }}" enctype="multipart/form-data" id="runner-form">
@@ -110,7 +110,7 @@
                                         $full = $race->kitPrices->firstWhere('kit_type', 'full');
                                         $basic = $race->kitPrices->firstWhere('kit_type', 'basic');
                                     @endphp
-                                    <button type="button" class="race-select-card" data-race="{{ $race->slug }}" data-name="{{ $race->name }}" data-distance="{{ $race->distance_label }}" data-full="{{ $full?->price ?? '' }}" data-basic="{{ $basic?->price ?? '' }}">
+                                    <button type="button" class="race-select-card" data-race="{{ $race->slug }}" data-name="{{ $race->name }}" data-distance="{{ $race->distance_label }}" data-full="{{ $event?->invitation_required ? 0 : ($full?->price ?? '') }}" data-basic="{{ $event?->invitation_required ? 0 : ($basic?->price ?? '') }}">
                                         <span class="race-select-check"><span class="radio-empty"></span></span><span class="select-distance">{{ $race->distance_label }}</span><strong>{{ $race->name }}</strong><small>{{ $race->category_type === 'family' ? __('Bring your family and enjoy the race together.') : ($race->category_type === 'para' ? __('An inclusive race experience made for every runner.') : __('A challenge for every pace and every goal.')) }}</small>
                                     </button>
                                 @endforeach
@@ -133,9 +133,9 @@
                     </div>
 
                     <!-- Add Another Runner Button (EasyKash Multi-ticket feature) -->
-                    <button type="button" class="kfs-add-ticket-btn" id="add-runner-ticket-btn">
+                    @unless($event?->invitation_required)<button type="button" class="kfs-add-ticket-btn" id="add-runner-ticket-btn">
                         <span>＋</span> <span>{{ __('Add another runner') }}</span>
-                    </button>
+                    </button>@endunless
 
                     <div class="kfs-step-nav-bar" style="justify-content: flex-end;">
                         <button type="button" class="kfs-btn-next" id="step-1-next-btn">
@@ -150,7 +150,7 @@
                         <div>
                             <span class="form-step">{{ __('STEP 02 / 03') }}</span>
                             <h2>{{ __('RUNNER') }} <span>{{ __('DETAILS') }}</span></h2>
-                            <p>{{ __('Enter runner details. Runner #1 is the primary contact who receives tickets and completes payment.') }}</p>
+                            <p>{{ $event?->invitation_required ? __('Enter your details to complete your free registration.') : __('Enter runner details. Runner #1 is the primary contact who receives tickets and completes payment.') }}</p>
                         </div>
                         <div class="secure-label">♙ {{ __('Your information stays protected') }}</div>
                     </div>
@@ -169,7 +169,7 @@
                         <div class="kfs-attendee-section" id="attendee-card-1">
                             <div class="kfs-attendee-header">
                                 <b class="kfs-attendee-title" style="font-size:12px;">{{ __('Runner') }} #1 ({{ __('Main contact & buyer') }} · <span id="attendee-race-label-1">—</span>)</b>
-                                <small class="kfs-attendee-badge" style="font-weight:700; padding:3px 8px; border-radius:4px;">{{ __('Receives payment confirmation & e-tickets') }}</small>
+                                <small class="kfs-attendee-badge" style="font-weight:700; padding:3px 8px; border-radius:4px;">{{ $event?->invitation_required ? __('Receives registration confirmation') : __('Receives payment confirmation & e-tickets') }}</small>
                             </div>
                             <div class="form-grid two-col">
                                 <label>{{ __('First name') }} <b>*</b>
@@ -283,10 +283,13 @@
                     <div class="form-title-row">
                         <div>
                             <span class="form-step">{{ __('STEP 03 / 03') }}</span>
-                            <h2>{{ __('REVIEW &') }} <span>{{ __('PAYMENT') }}</span></h2>
-                            <p>{{ __('Verify all runners in this order, apply discounts, and complete single checkout via EasyKash.') }}</p>
+                            @if($event?->invitation_required)
+                                <h2>{{ __('Review registration') }}</h2><p>{{ __('This invitation provides free registration for one runner.') }}</p>
+                            @else
+                                <h2>{{ __('REVIEW &') }} <span>{{ __('PAYMENT') }}</span></h2><p>{{ __('Verify all runners in this order, apply discounts, and complete single checkout via EasyKash.') }}</p>
+                            @endif
                         </div>
-                        <div class="secure-label">♙ {{ __('Secure checkout with EasyKash') }}</div>
+                        <div class="secure-label">♙ {{ $event?->invitation_required ? __('Free registration') : __('Secure checkout with EasyKash') }}</div>
                     </div>
 
                     <!-- Primary Contact Preview -->
@@ -307,6 +310,7 @@
                     <div class="kfs-order-items-list" id="review-runners-list"></div>
 
                     <!-- Promo Code Box -->
+                    @unless($event?->invitation_required)
                     <div class="form-section-heading section-heading-spaced"><span>%</span><span>{{ __('Promo code or voucher') }}</span><small>{{ __('Optional') }}</small></div>
                     <div class="promo-code-box" style="background:#f8faf9; border:1px solid #dce5df; border-radius:8px; padding:16px; margin-top:10px;">
                         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -321,12 +325,13 @@
                         <div id="promo-feedback" style="margin-top:10px; font-size:11px; font-weight:600; line-height:1.4;" hidden></div>
                         <input type="hidden" name="promoCode" id="applied-promo-code" value="{{ old('promoCode') }}">
                     </div>
+                    @endunless
 
                     <label class="terms-check"><input type="checkbox" name="terms" id="input-terms" value="1" required><span>{{ __('I confirm that the details provided are correct and agree to the race terms and conditions.') }} <b>*</b></span></label>
                     <button class="btn btn-red form-submit" type="submit" id="submit-registration" @disabled($races->isEmpty() || ! $registrationOpen)>
-                        <span id="submit-btn-text">{{ __('Proceed to pay for all runners') }}</span> <span>→</span>
+                        <span id="submit-btn-text">{{ $event?->invitation_required ? __('Complete free registration') : __('Proceed to pay for all runners') }}</span> <span>→</span>
                     </button>
-                    <p class="form-fineprint">♙ Payment is confirmed by EasyKash’s signed server callback.</p>
+                    @unless($event?->invitation_required)<p class="form-fineprint">♙ Payment is confirmed by EasyKash’s signed server callback.</p>@endunless
 
                     <div class="kfs-step-nav-bar">
                         <button type="button" class="kfs-btn-back" id="step-3-back-btn">
@@ -365,8 +370,8 @@
                     <strong id="order-discount" style="color:#047857;">—</strong>
                 </div>
                 <div class="order-price-total"><span>{{ __('Total preview') }}</span><strong id="order-total">—</strong></div>
-                <p class="order-tax-note">{{ __('Final price, availability, and payment status are confirmed by Laravel.') }}</p>
-                <div class="order-benefits"><span>♢ {{ __('Secure registration') }}</span><span>▭ EasyKash checkout</span></div>
+                <p class="order-tax-note">{{ $event?->invitation_required ? __('This invitation provides free registration for one runner.') : __('Final price, availability, and payment status are confirmed by Laravel.') }}</p>
+                <div class="order-benefits"><span>♢ {{ __('Secure registration') }}</span><span>{{ $event?->invitation_required ? __('Free registration') : '▭ EasyKash checkout' }}</span></div>
             </div>
             <div class="need-help-card">
                 <h4>Need help choosing?</h4>
@@ -391,21 +396,24 @@
 
 @push('scripts')
 @php
-    $racesPayload = $races->map(function ($r) {
+    $racesPayload = $races->map(function ($r) use ($event) {
         return [
             'id' => $r->id,
             'slug' => $r->slug,
             'name' => $r->name,
             'distance' => $r->distance_label,
             'category_type' => $r->category_type,
-            'full_price' => (float) ($r->kitPrices->firstWhere('kit_type', 'full')?->price ?? 0),
-            'basic_price' => (float) ($r->kitPrices->firstWhere('kit_type', 'basic')?->price ?? 0),
+            'full_available' => $r->kitPrices->contains('kit_type', 'full'),
+            'basic_available' => $r->kitPrices->contains('kit_type', 'basic'),
+            'full_price' => $event?->invitation_required ? 0 : (float) ($r->kitPrices->firstWhere('kit_type', 'full')?->price ?? 0),
+            'basic_price' => $event?->invitation_required ? 0 : (float) ($r->kitPrices->firstWhere('kit_type', 'basic')?->price ?? 0),
         ];
     })->values();
 @endphp
 <script>
 (() => {
     const allRaces = @json($racesPayload);
+    const invitationRequired = @json((bool) $event?->invitation_required);
 
     // Multi-ticket Cart State (EasyKash model)
     let tickets = [
@@ -666,6 +674,10 @@
     function render() {
         const ticket1 = tickets[0];
         const race1 = allRaces.find(r => r.slug === ticket1.race) || allRaces[0];
+        if (!race1) return;
+        if (invitationRequired && race1 && !race1[`${ticket1.kit}_available`]) {
+            ticket1.kit = race1.full_available ? 'full' : (race1.basic_available ? 'basic' : '');
+        }
         const kitName1 = ticket1.kit === 'full' ? '{{ __('Full Kit') }}' : '{{ __('Basic Kit') }}';
 
         // Synchronize hidden inputs for ticket 1
@@ -678,6 +690,11 @@
             item.classList.toggle('selected', item.dataset.race === ticket1.race);
         });
         document.querySelectorAll('#kit-options .kit-select-card').forEach(item => {
+            if (invitationRequired) {
+                item.disabled = !race1?.[`${item.dataset.kit}_available`];
+                item.hidden = item.disabled;
+                item.style.display = item.disabled ? 'none' : '';
+            }
             item.classList.toggle('selected', item.dataset.kit === ticket1.kit);
         });
         document.querySelectorAll('#shirt-size-panel .shirt-size-choice').forEach(btn => {
@@ -803,6 +820,10 @@
                 window.kfsToast?.(`Please select a race for Runner #${i + 1}`, 'error');
                 return false;
             }
+            if (invitationRequired && !t.kit) {
+                window.kfsToast?.(@js(__('No registration option is available for this race.')), 'error');
+                return false;
+            }
             if (t.kit === 'full' && !t.shirtSize) {
                 window.kfsToast?.(`Please select T-shirt size for Runner #${i + 1}`, 'error');
                 if (i === 0) {
@@ -907,8 +928,8 @@
         const dockText = document.getElementById('dock-action-text');
         if (dockText) {
             if (step === 1) dockText.textContent = @js(__('Next: Runner details'));
-            else if (step === 2) dockText.textContent = @js(__('Next: Review & pay'));
-            else dockText.textContent = @js(__('Proceed to pay for all runners'));
+            else if (step === 2) dockText.textContent = invitationRequired ? @js(__('Next: Review')) : @js(__('Next: Review & pay'));
+            else dockText.textContent = invitationRequired ? @js(__('Complete free registration')) : @js(__('Proceed to pay for all runners'));
         }
 
         const formEl = document.getElementById('runner-form');
@@ -1236,7 +1257,7 @@
         const panel = document.getElementById('cash-voucher-panel');
         const banner = document.getElementById('payment-return-message');
         panel.hidden = false; banner.hidden = false;
-        banner.textContent = 'You are back from EasyKash. We are checking payment confirmation securely.';
+        banner.textContent = invitationRequired ? @js(__('Checking your registration.')) : 'You are back from EasyKash. We are checking payment confirmation securely.';
         setText('payment-reference', reference);
 
         const check = async () => {
@@ -1248,9 +1269,9 @@
 
                 if (payment.status === 'paid') {
                     panel.classList.remove('cash-voucher-pending'); panel.classList.add('cash-voucher-paid');
-                    setText('payment-title', 'Payment confirmed');
-                    setText('payment-description', payment.team ? `EasyKash confirmed payment for ${payment.team.name} (${payment.team.member_count} runners). Your group registration is complete.` : 'EasyKash confirmed your payment. Your registration is complete.');
-                    setText('payment-status', 'Paid');
+                    setText('payment-title', invitationRequired ? @js(__('Registration confirmed')) : 'Payment confirmed');
+                    setText('payment-description', invitationRequired ? @js(__('Your free registration is complete.')) : (payment.team ? `EasyKash confirmed payment for ${payment.team.name} (${payment.team.member_count} runners). Your group registration is complete.` : 'EasyKash confirmed your payment. Your registration is complete.'));
+                    setText('payment-status', invitationRequired ? @js(__('Confirmed')) : 'Paid');
                 } else if (['failed', 'refunded'].includes(payment.status)) {
                     panel.classList.remove('cash-voucher-pending'); panel.classList.add('cash-voucher-failed');
                     setText('payment-title', 'Payment not completed');

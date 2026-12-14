@@ -17,7 +17,7 @@ class Event extends Model
         'summary', 'summary_ar', 'description', 'description_ar',
         'registration_url', 'source_url', 'drive_url', 'is_published', 'sort_order',
         'starts_at', 'is_current', 'registration_enabled', 'payments_enabled',
-        'countdown_enabled', 'is_default', 'qr_fields',
+        'countdown_enabled', 'is_default', 'qr_fields', 'invitation_required',
     ];
 
     protected function casts(): array
@@ -29,6 +29,7 @@ class Event extends Model
             'registration_enabled' => 'boolean',
             'payments_enabled' => 'boolean',
             'countdown_enabled' => 'boolean',
+            'invitation_required' => 'boolean',
             'is_default' => 'boolean',
             'qr_fields' => 'array',
             'sort_order' => 'integer',

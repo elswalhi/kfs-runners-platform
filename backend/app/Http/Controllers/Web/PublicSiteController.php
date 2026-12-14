@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Api\PublicRegistrationController;
 use App\Models\AppSetting;
 use App\Models\Event;
+use App\Models\EventInvitation;
 use App\Models\Race;
 use App\Models\Registration;
 use App\Models\Team;
@@ -75,6 +76,17 @@ class PublicSiteController
 
     public function registerForEvent(Request $request, Event $event)
     {
+        if ($request->query->has('invite')) {
+            $token = $request->query('invite');
+            $request->session()->forget('event_invitation.'.$event->id);
+            $request->session()->forget('kfs_last_payment_reference');
+            if ($event->invitation_required && is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token)
+                && EventInvitation::query()->where('event_id', $event->id)->where('token_hash', hash('sha256', $token))->whereNull('used_at')->whereNull('revoked_at')->exists()) {
+                $request->session()->put('event_invitation.'.$event->id, $token);
+            }
+            return redirect()->route('events.register', ['event' => $event->slug])
+                ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+        }
         $returnReference = $request->query('customerReference')
             ?: $request->query('reference')
             ?: session()->pull('kfs_last_payment_reference');
@@ -106,6 +118,17 @@ class PublicSiteController
         $registrationOpen = $event?->registration_enabled ?? true;
         $runner = auth('runner')->user();
         $returningFromPayment = filled($returnReference) || $request->session()->has('payment_reference');
+
+        if ($event?->invitation_required && ! $returningFromPayment) {
+            $token = $request->session()->get('event_invitation.'.$event->id);
+            $validInvitation = is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token)
+                && EventInvitation::query()->where('event_id', $event->id)->where('token_hash', hash('sha256', $token))->whereNull('used_at')->whereNull('revoked_at')->exists();
+            if (! $validInvitation) {
+                $request->session()->forget('event_invitation.'.$event->id);
+                return response()->view('site.runner.invitation-required', compact('eventName'))
+                    ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+            }
+        }
 
         if ($registrationOpen && ! $returningFromPayment && $runner && ! $runner->hasCompleteProfile()) {
             return $this->requireRunnerProfile([
@@ -145,6 +168,13 @@ class PublicSiteController
 
     public function storeRegistration(Request $request, PublicRegistrationController $registrations, EasyKashCashApi $easyKash, RegistrationEmailService $registrationEmails, BibNumberService $bibNumbers)
     {
+        $request->request->remove('invitation_token');
+        $invitationEvent = $request->filled('event')
+            ? Event::query()->where('slug', $request->input('event'))->first()
+            : (Event::query()->where('is_default', true)->first() ?? Event::query()->where('is_current', true)->where('registration_enabled', true)->orderByDesc('starts_at')->first());
+        if ($invitationEvent?->invitation_required) {
+            $request->merge(['invitation_token' => $request->session()->get('event_invitation.'.$invitationEvent->id)]);
+        }
         $runner = auth('runner')->user();
         if ($runner && ! $runner->hasCompleteProfile()) {
             return $this->requireRunnerProfile($request->only(['event', 'race', 'kit']));
@@ -153,11 +183,12 @@ class PublicSiteController
         $response = $registrations->store($request, $easyKash, $registrationEmails, $bibNumbers, $runner?->getKey());
 
         if (! $response instanceof JsonResponse) {
-            return back()->withInput()->with('payment_error', 'We could not start the registration. Please try again.');
+            return back()->withInput($request->except(['invitation_token', 'idFile', 'terms']))->with('payment_error', 'We could not start the registration. Please try again.');
         }
 
         $payload = $response->getData(true);
         if ($response->getStatusCode() === 201) {
+            if ($invitationEvent?->invitation_required) $request->session()->forget('event_invitation.'.$invitationEvent->id);
             $reference = data_get($payload, 'payment.reference') ?: data_get($payload, 'data.reference');
             if ($reference) {
                 $request->session()->put('kfs_last_payment_reference', $reference);
@@ -176,7 +207,7 @@ class PublicSiteController
         }
 
         return redirect()->route('register', array_filter(['event' => $request->input('event')]))
-            ->withInput($request->except(['idFile', 'terms']))
+            ->withInput($request->except(['idFile', 'terms', 'invitation_token']))
             ->with('payment_error', data_get($payload, 'message', 'We could not start payment. Please contact the race team.'))
             ->with('payment_reference', data_get($payload, 'data.reference'));
     }

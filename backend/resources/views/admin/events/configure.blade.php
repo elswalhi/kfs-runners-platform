@@ -57,8 +57,8 @@
                         <label><span>{{ __('Category') }}</span><select name="category_type"><option value="individual" @selected($race->category_type === 'individual')>{{ __('Individual') }}</option><option value="family" @selected($race->category_type === 'family')>{{ __('Family') }}</option><option value="para" @selected($race->category_type === 'para')>{{ __('Para race') }}</option></select></label>
                         <label><span>{{ __('Bib number start') }}</span><input type="number" name="bib_number_start" min="1" value="{{ $race->bib_number_start }}" required></label>
                         <label><span>{{ __('Sort order') }}</span><input type="number" name="sort_order" min="0" value="{{ $race->sort_order }}" required></label>
-                        <label><span>{{ __('Full kit price (EGP)') }}</span><input type="number" name="full_price" min="1.01" step="0.01" value="{{ $race->kitPrices->firstWhere('kit_type', 'full')?->price }}" required></label>
-                        <label><span>{{ __('Basic kit price (EGP)') }}</span><input type="number" name="basic_price" min="1.01" step="0.01" value="{{ $race->kitPrices->firstWhere('kit_type', 'basic')?->price }}" required></label>
+                        <label><span>{{ __('Full kit price (EGP)') }}</span><input type="number" name="full_price" min="{{ $event->invitation_required ? 0 : 1.01 }}" step="0.01" value="{{ $race->kitPrices->firstWhere('kit_type', 'full')?->price }}" required></label>
+                        <label><span>{{ __('Basic kit price (EGP)') }}</span><input type="number" name="basic_price" min="{{ $event->invitation_required ? 0 : 1.01 }}" step="0.01" value="{{ $race->kitPrices->firstWhere('kit_type', 'basic')?->price }}" required></label>
                         <div class="event-config-race-actions"><label class="event-config-inline-check"><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked($race->is_active)> {{ __('Available for registration') }}</label><button class="stitch-btn stitch-btn-secondary" type="submit">{{ __('Save distance') }}</button></div>
                     </form>
                     @if ($race->registrations_count === 0)
@@ -79,8 +79,8 @@
                 <label><span>{{ __('Category') }}</span><select name="category_type"><option value="individual">{{ __('Individual') }}</option><option value="family">{{ __('Family') }}</option><option value="para">{{ __('Para race') }}</option></select></label>
                 <label><span>{{ __('Bib number start') }}</span><input type="number" name="bib_number_start" min="1" placeholder="2121" required></label>
                 <label><span>{{ __('Sort order') }}</span><input type="number" name="sort_order" min="0" value="0"></label>
-                <label><span>{{ __('Full kit price (EGP)') }}</span><input type="number" name="full_price" min="1.01" step="0.01" placeholder="650" required></label>
-                <label><span>{{ __('Basic kit price (EGP)') }}</span><input type="number" name="basic_price" min="1.01" step="0.01" placeholder="450" required></label>
+                <label><span>{{ __('Full kit price (EGP)') }}</span><input type="number" name="full_price" min="{{ $event->invitation_required ? 0 : 1.01 }}" step="0.01" placeholder="650" required></label>
+                <label><span>{{ __('Basic kit price (EGP)') }}</span><input type="number" name="basic_price" min="{{ $event->invitation_required ? 0 : 1.01 }}" step="0.01" placeholder="450" required></label>
                 <label class="event-config-inline-check"><input type="checkbox" name="is_active" value="1" checked> {{ __('Available for registration') }}</label>
                 <div class="event-config-actions"><button class="stitch-btn stitch-btn-primary" type="submit">{{ __('Add distance') }}</button></div>
             </form>
@@ -91,11 +91,12 @@
         <header><div><h2>{{ __('Registration controls') }}</h2><p>{{ __('Open or close signups for this event without affecting other events.') }}</p></div></header>
         <form method="POST" action="{{ route('admin.events.settings.update', $event) }}" class="event-config-toggle-form">
             @csrf @method('PUT')
-            @foreach ([['is_current', __('Show as a current event'), $event->is_current], ['registration_enabled', __('Accept new registrations'), $event->registration_enabled], ['countdown_enabled', __('Show countdown on the public event page'), $event->countdown_enabled], ['is_published', __('Publish the public event page'), $event->is_published], ['is_default', __('Use as the default marathon page'), $event->is_default]] as [$name, $label, $checked])
+            @foreach ([['is_current', __('Show as a current event'), $event->is_current], ['registration_enabled', __('Accept new registrations'), $event->registration_enabled], ['invitation_required', __('Require a single-use invitation for free registration'), $event->invitation_required], ['countdown_enabled', __('Show countdown on the public event page'), $event->countdown_enabled], ['is_published', __('Publish the public event page'), $event->is_published], ['is_default', __('Use as the default marathon page'), $event->is_default]] as [$name, $label, $checked])
                 <label class="event-config-toggle"><span><strong>{{ $label }}</strong><small>{{ $name === 'is_default' ? __('Used by the main Marathon link and /register.') : __('This setting is saved only for this event.') }}</small></span><span class="event-config-switch"><input type="hidden" name="{{ $name }}" value="0"><input type="checkbox" name="{{ $name }}" value="1" @checked($checked)><i></i></span></label>
             @endforeach
             <div class="event-config-actions"><button class="stitch-btn stitch-btn-primary" type="submit">{{ __('Save registration settings') }}</button></div>
         </form>
+        <div class="event-config-actions"><a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.events.invitations.index', $event) }}">{{ __('Manage event invitations') }} →</a></div>
     </section>
 
     <section class="event-config-panel" data-event-panel="payments" role="tabpanel" hidden>

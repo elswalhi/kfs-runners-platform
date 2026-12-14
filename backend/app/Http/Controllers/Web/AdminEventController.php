@@ -64,6 +64,7 @@ class AdminEventController
             'summary' => ['sometimes', 'nullable', 'string', 'max:280'],
             'summary_ar' => ['sometimes', 'nullable', 'string', 'max:280'],
             'registration_enabled' => ['sometimes', 'boolean'],
+            'invitation_required' => ['sometimes', 'boolean'],
             'payments_enabled' => ['sometimes', 'boolean'],
             'countdown_enabled' => ['sometimes', 'boolean'],
             'is_current' => ['sometimes', 'boolean'],
@@ -78,6 +79,10 @@ class AdminEventController
         if (array_key_exists('is_default', $data) && $request->boolean('is_default') && (! $isCurrent || ! $registrationEnabled)) {
             return back()->withErrors(['is_default' => __('The default event must be current and accept registrations.')])->withInput();
         }
+        if ($event->invitation_required && array_key_exists('invitation_required', $data) && ! $request->boolean('invitation_required')
+            && $event->races()->where('is_active', true)->whereHas('kitPrices', fn ($query) => $query->where('is_active', true)->where('price', '<=', 1))->exists()) {
+            return back()->withErrors(['invitation_required' => __('Set active race prices above 1 EGP before disabling invitations.')])->withInput();
+        }
 
         DB::transaction(function () use ($event, $request, $data) {
             if (array_key_exists('is_default', $data) && $request->boolean('is_default')) {
@@ -85,7 +90,7 @@ class AdminEventController
             }
 
             $updates = collect($data)->except(['qr_fields'])->all();
-            foreach (['registration_enabled', 'payments_enabled', 'countdown_enabled', 'is_current', 'is_published', 'is_default'] as $booleanField) {
+            foreach (['registration_enabled', 'invitation_required', 'payments_enabled', 'countdown_enabled', 'is_current', 'is_published', 'is_default'] as $booleanField) {
                 if (array_key_exists($booleanField, $data)) {
                     $updates[$booleanField] = $request->boolean($booleanField);
                 }
@@ -109,8 +114,8 @@ class AdminEventController
             'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['required', 'numeric', 'gt:1', 'max:1000000'],
-            'basic_price' => ['required', 'numeric', 'gt:1', 'max:1000000'],
+            'full_price' => ['required', 'numeric', $event->invitation_required ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['required', 'numeric', $event->invitation_required ? 'min:0' : 'gt:1', 'max:1000000'],
         ]);
 
         DB::transaction(function () use ($event, $data, $request) {
@@ -143,8 +148,8 @@ class AdminEventController
             'category_type' => ['required', Rule::in(['individual', 'family', 'para'])],
             'sort_order' => ['required', 'integer', 'min:0', 'max:10000'],
             'bib_number_start' => ['required', 'integer', 'min:1', 'max:999999999'],
-            'full_price' => ['required', 'numeric', 'gt:1', 'max:1000000'],
-            'basic_price' => ['required', 'numeric', 'gt:1', 'max:1000000'],
+            'full_price' => ['required', 'numeric', $event->invitation_required ? 'min:0' : 'gt:1', 'max:1000000'],
+            'basic_price' => ['required', 'numeric', $event->invitation_required ? 'min:0' : 'gt:1', 'max:1000000'],
         ]);
 
         DB::transaction(function () use ($race, $data, $request) {

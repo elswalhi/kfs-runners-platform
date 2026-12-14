@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\PublicPromoCodeController;
 use App\Http\Controllers\Web\AdminWebAuthController;
 use App\Http\Controllers\Web\AdminEventController;
+use App\Http\Controllers\Web\AdminEventInvitationController;
 use App\Http\Controllers\Web\AdminAgeGroupController;
 use App\Http\Controllers\Web\AdminWebController;
 use App\Http\Controllers\Web\PublicEventController;
@@ -119,6 +120,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/events/create', [AdminEventController::class, 'create'])->name('events.create');
         Route::post('/events', [AdminEventController::class, 'store'])->name('events.store');
         Route::get('/events/{event}/configure', [AdminEventController::class, 'configure'])->name('events.configure');
+        Route::get('/events/{event}/invitations', [AdminEventInvitationController::class, 'index'])->name('events.invitations.index');
+        Route::post('/events/{event}/invitations', [AdminEventInvitationController::class, 'store'])->name('events.invitations.store');
+        Route::get('/events/{event}/invitations/generated', [AdminEventInvitationController::class, 'generated'])->name('events.invitations.generated');
+        Route::patch('/events/{event}/invitations/{invitation}/revoke', [AdminEventInvitationController::class, 'revoke'])->name('events.invitations.revoke');
         Route::put('/events/{event}/settings', [AdminEventController::class, 'updateSettings'])->name('events.settings.update');
         Route::post('/events/{event}/races', [AdminEventController::class, 'storeRace'])->name('events.races.store');
         Route::put('/events/{event}/races/{race}', [AdminEventController::class, 'updateRace'])->name('events.races.update');
