@@ -79,8 +79,10 @@
         <label>{{ __('To date') }}<input class="stitch-input" type="date" name="to" value="{{ request('to') }}"></label>
         <button class="stitch-btn stitch-btn-primary" type="submit">{{ __('Filter') }}</button>
         <button class="stitch-btn stitch-btn-secondary" type="submit" formaction="{{ route('admin.bus.export') }}">{{ __('Export CSV') }}</button>
+        <button class="stitch-btn stitch-btn-secondary" type="button" id="bus-export-excel">{{ __('Download printable Excel') }}</button>
         <a class="stitch-btn stitch-btn-secondary" href="{{ route('admin.bus.index', $deleted ? ['tab' => 'deleted'] : []) }}">{{ __('Reset') }}</a>
     </form>
+    <p id="bus-export-error" role="alert" hidden style="padding:0 20px;color:#b42318"></p>
     <div class="stitch-table-scroll">
         <table class="stitch-table">
             <thead><tr><th>{{ __('No.') }}</th><th>{{ __('Booking reference') }}</th><th>{{ __('Full name') }}</th><th>{{ __('Email address') }}</th><th>{{ __('Phone number') }}</th><th>{{ __('Amount') }}</th><th>{{ __('Payment status') }}</th><th>{{ __('Date') }}</th><th>{{ __('Transfer receipt image') }}</th><th>{{ __('Action') }}</th></tr></thead>
@@ -130,6 +132,21 @@
 </div>
 @endsection
 @push('scripts')
+<script src="{{ asset('js/exceljs.min.js') }}"></script>
+<script src="{{ asset('js/kfs-bus-export.js') }}"></script>
+<script>
+    KfsBusExport.attach(document.getElementById('bus-export-excel'), {
+        url: @js(route('admin.bus.export')),
+        filename: @js($deleted ? 'deleted-bus-bookings.xlsx' : 'bus-bookings.xlsx'),
+        title: @js(__($deleted ? 'Deleted bookings' : 'Zayed bus bookings')),
+        headers: @js([__('No.'), __('Booking number'), __('Full name'), __('Phone number'), __('Amount (EGP)'), __('Paid')]),
+        legend: @js(__('A check mark means paid. Blank cells are left for manual marking.')),
+        loading: @js(__('Preparing Excel…')),
+        error: @js(__('Could not download the Excel file. Please try again.')),
+        empty: @js(__('No bus bookings found.')),
+        rtl: @js(app()->getLocale() === 'ar'),
+    });
+</script>
 <script>
     (() => {
         const dialog = document.getElementById('bus-receipt-dialog');

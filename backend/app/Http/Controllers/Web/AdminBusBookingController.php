@@ -76,8 +76,23 @@ class AdminBusBookingController
 
     public function export(Request $request)
     {
+        $request->validate(['format' => ['nullable', Rule::in(['csv', 'excel'])]]);
         $filters = $this->validatedFilters($request);
         $bookings = $this->filteredBookings($filters)->latest()->orderByDesc('id')->cursor();
+
+        if ($request->query('format') === 'excel') {
+            return response()->json([
+                'rows' => $bookings->map(fn (BusBooking $booking, int $index) => [
+                    $index + 1,
+                    $booking->booking_number,
+                    $booking->name,
+                    (string) $booking->phone,
+                    (float) $booking->amount,
+                    $booking->payment_status === 'paid' ? '✓' : null,
+                ])->values()->all(),
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
         $filename = ($filters['tab'] ?? 'active') === 'deleted'
             ? 'deleted-bus-bookings.csv'
             : 'bus-bookings.csv';

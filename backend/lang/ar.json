@@ -874,5 +874,12 @@
     "Full kit price (optional)": "سعر الباقة الكاملة (اختياري)",
     "Basic kit price (optional)": "سعر الباقة الأساسية (اختياري)",
     "Race distance and prices added to this event.": "تمت إضافة المسافة وأسعار الباقات للإيفنت.",
-    "An active race needs at least one active kit.": "يلزم تفعيل باقة واحدة على الأقل لتفعيل المسافة."
+    "An active race needs at least one active kit.": "يلزم تفعيل باقة واحدة على الأقل لتفعيل المسافة.",
+    "Download printable Excel": "تحميل إكسيل للطباعة",
+    "Booking number": "رقم الحجز",
+    "Full name": "الاسم بالكامل",
+    "Amount (EGP)": "المبلغ (جنيه)",
+    "A check mark means paid. Blank cells are left for manual marking.": "علامة ✓ تعني تم الدفع. الخانة الفارغة متروكة للتعليم اليدوي.",
+    "Preparing Excel…": "جاري تجهيز الإكسيل…",
+    "Could not download the Excel file. Please try again.": "تعذر تحميل ملف الإكسيل. حاول مرة أخرى."
 }
