@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+
+<html dir="ltr" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>KFS Runners Race Control - Operations Overview</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS with Forms & Container Queries -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed": "#b2efdc",
+            "clean-white": "#FFFFFF",
+            "primary-fixed-dim": "#97d2c1",
+            "runner-ink": "#14312E",
+            "field-green": "#EAF4EF",
+            "surface": "#f7faf8",
+            "outline-variant": "#bfc9c4",
+            "on-secondary": "#ffffff",
+            "club-pine": "#052F29",
+            "surface-tint": "#2d685a",
+            "surface-container-highest": "#e0e3e1",
+            "secondary-fixed-dim": "#a7cfc5",
+            "on-primary-fixed-variant": "#0f5043",
+            "error-container": "#ffdad6",
+            "secondary-container": "#c2ebe1",
+            "surface-bright": "#f7faf8",
+            "on-tertiary-container": "#ff8f87",
+            "surface-container": "#ebefed",
+            "lane-divider": "#E5ECE9",
+            "surface-container-low": "#f1f4f2",
+            "primary": "#003329",
+            "on-secondary-fixed-variant": "#284d46",
+            "error": "#ba1a1a",
+            "surface-variant": "#e0e3e1",
+            "on-secondary-container": "#466b64",
+            "race-green": "#064B3E",
+            "on-primary-container": "#7fbaa9",
+            "on-error-container": "#93000a",
+            "tertiary-fixed": "#ffdad7",
+            "surface-container-high": "#e6e9e7",
+            "on-tertiary": "#ffffff",
+            "tertiary": "#600009",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed-dim": "#ffb3ad",
+            "outline": "#707975",
+            "trail-slate": "#70817B",
+            "secondary": "#40655e",
+            "on-surface": "#181c1b",
+            "inverse-surface": "#2d3130",
+            "on-tertiary-fixed-variant": "#930013",
+            "on-primary-fixed": "#002019",
+            "primary-container": "#064b3e",
+            "on-primary": "#ffffff",
+            "on-background": "#181c1b",
+            "trackside-mist": "#F5F8F6",
+            "on-tertiary-fixed": "#410004",
+            "surface-dim": "#d7dbd9",
+            "background": "#f7faf8",
+            "on-error": "#ffffff",
+            "on-surface-variant": "#404945",
+            "on-secondary-fixed": "#00201b",
+            "inverse-primary": "#97d2c1",
+            "warm-sand": "#F7EEE2",
+            "tertiary-container": "#8a0011",
+            "inverse-on-surface": "#eef1ef",
+            "secondary-fixed": "#c2ebe1",
+            "finish-red": "#F22632"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1.5rem",
+            "space-lg": "1.5rem",
+            "margin": "2rem",
+            "space-xl": "2.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "label-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "mono-data": ["JetBrains Mono"],
+            "headline-xl": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "label-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "label-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "mono-data": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "headline-xl": ["32px", { "lineHeight": "40px", "fontWeight": "700" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "headline-sm": ["16px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    /* Custom scrollbar for dense data views */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F5F8F6;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #bfc9c4;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #70817B;
+    }
+  </style>
+</head>
+<body class="bg-trackside-mist text-runner-ink font-body-md text-body-md antialiased min-h-screen selection:bg-field-green selection:text-race-green">
+<!-- APP SHELL CONTAINER -->
+<div class="flex min-h-screen">
+<!-- 1. PERSISTENT SIDEBAR RAIL (from Shared Components JSON) -->
+<aside class="fixed left-0 top-0 h-full w-64 z-40 p-4 bg-clean-white dark:bg-club-pine border-r border-lane-divider dark:border-primary-container flex flex-col justify-between hidden md:flex">
+<!-- Top Rail Cluster -->
+<div class="flex flex-col gap-5">
+<!-- Brand Lockup -->
+<div class="flex items-center gap-3 px-1 py-1">
+<div class="w-10 h-10 rounded-xl bg-club-pine text-primary-fixed flex items-center justify-center font-bold tracking-tighter text-lg shadow-sm border border-lane-divider">
+<span class="material-symbols-outlined text-2xl text-primary-fixed" data-icon="directions_run">directions_run</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-md text-headline-md font-bold text-runner-ink dark:text-clean-white tracking-tight leading-none">KFS Runners</span>
+</div>
+<div class="flex items-center gap-1.5 mt-1">
+<span class="inline-block w-1.5 h-1.5 rounded-full bg-race-green"></span>
+<span class="font-label-sm text-label-sm text-trail-slate dark:text-outline-variant font-medium tracking-wide">Race Control Ops</span>
+</div>
+</div>
+</div>
+<!-- Live Feed Action Pill CTA -->
+<div class="px-1">
+<button class="w-full flex items-center justify-between px-3 py-2 bg-field-green text-race-green rounded-lg border border-lane-divider font-label-md text-label-md font-semibold hover:bg-trackside-mist transition-colors duration-150">
+<span class="flex items-center gap-2">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-race-green opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-race-green"></span>
+</span>
+              Live Timing Feed
+            </span>
+<span class="material-symbols-outlined text-sm" data-icon="sync_saved_loc">chevron_forward</span>
+</button>
+</div>
+<!-- Navigation Tabs: Exact match with JSON -->
+<nav class="flex flex-col gap-1 mt-1">
+<!-- CORE SECTION -->
+<div class="px-3 pt-2 pb-1">
+<span class="font-label-sm text-label-sm text-trail-slate uppercase tracking-wider font-semibold">Core Ops</span>
+</div>
+<!-- Active tab: Overview -->
+<a class="flex items-center gap-3 px-3 py-2 bg-field-green dark:bg-primary-container text-race-green dark:text-primary-fixed font-semibold rounded-lg hover:bg-trackside-mist transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="dashboard">dashboard</span>
+<span class="font-label-md text-label-md">Overview</span>
+<span class="ml-auto w-1.5 h-1.5 rounded-full bg-race-green"></span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="directions_run">directions_run</span>
+<span class="font-label-md text-label-md">Runners</span>
+<span class="ml-auto text-xs px-1.5 py-0.5 rounded bg-surface-container text-trail-slate font-mono-data">3.4k</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="payments">payments</span>
+<span class="font-label-md text-label-md">Payments</span>
+</a>
+<!-- RACE SETUP SECTION -->
+<div class="px-3 pt-3 pb-1">
+<span class="font-label-sm text-label-sm text-trail-slate uppercase tracking-wider font-semibold">Race Setup</span>
+</div>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="category">category</span>
+<span class="font-label-md text-label-md">Race Categories</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="sell">sell</span>
+<span class="font-label-md text-label-md">Pricing</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="groups">groups</span>
+<span class="font-label-md text-label-md">Age Groups</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="event">event</span>
+<span class="font-label-md text-label-md">Events</span>
+</a>
+<!-- MANAGEMENT SECTION -->
+<div class="px-3 pt-3 pb-1">
+<span class="font-label-sm text-label-sm text-trail-slate uppercase tracking-wider font-semibold">Management</span>
+</div>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="upload_file">upload_file</span>
+<span class="font-label-md text-label-md">Team Import</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="perm_media">perm_media</span>
+<span class="font-label-md text-label-md">Website Media</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-trail-slate dark:text-outline-variant hover:text-runner-ink dark:hover:text-clean-white hover:bg-trackside-mist rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-xl" data-icon="settings">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+</nav>
+</div>
+<!-- Footer Rail Cluster: System Health & Admin Profile -->
+<div class="pt-4 border-t border-lane-divider dark:border-primary-container flex flex-col gap-3">
+<!-- Live System Health -->
+<div class="p-2.5 rounded-lg bg-surface-container-low border border-lane-divider flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="flex items-center gap-1.5 font-label-sm text-label-sm text-runner-ink font-semibold">
+<span class="material-symbols-outlined text-sm text-race-green" data-icon="monitor_heart">monitor_heart</span>
+              System Health
+            </span>
+<span class="font-mono-data text-xs text-race-green font-semibold">42ms</span>
+</div>
+<p class="text-xs text-trail-slate flex items-center gap-1">
+<span class="inline-block w-1.5 h-1.5 rounded-full bg-race-green"></span>
+            Fawry &amp; Paymob Gateway Live
+          </p>
+</div>
+<!-- User Profile Lockup -->
+<div class="flex items-center justify-between p-2 rounded-lg hover:bg-trackside-mist transition-colors">
+<div class="flex items-center gap-2.5 overflow-hidden">
+<img class="w-8 h-8 rounded-full object-cover border border-lane-divider" data-alt="A close portrait of a race director wearing a professional dark athletic running jacket with a race control radio lanyard, in crisp high-key natural daylight, minimalist corporate sports aesthetic with deep green accents." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBBRFek6ZBJwucUDbeIkRE7SJcKhARMypxVX_Mp_IYw9aJwaPZSQvdopta__vwbgUV6CN6Lp9hmA5QUolIDcPWPNEgSybowKrjNVCr9Li9t2nbOQX4Ej-iijADaaCYa_mNjuBtJ8t9nqp2yUYnDseWpOZucwr6Ta8gvalGTXUHb9B_XvG7Wr3mcNWby3imtqm0hXGTan4WX8NncP_MesLXFmCEGIQowZxJepK-KObXI3I0SUjxznzAu6ee63tyS7hTbBRv4nXiWCEw"/>
+<div class="flex flex-col truncate">
+<span class="font-label-sm text-label-sm font-semibold text-runner-ink truncate">Capt. Tarek</span>
+<span class="text-xs text-trail-slate truncate">Chief Marshal</span>
+</div>
+</div>
+<button class="text-trail-slate hover:text-runner-ink p-1 rounded transition-colors" title="Lock Session">
+<span class="material-symbols-outlined text-lg" data-icon="account_circle">account_circle</span>
+</button>
+</div>
+</div>
+</aside>
+<!-- MAIN OPERATIONAL WORKSPACE CANVAS -->
+<div class="flex-1 md:ml-64 flex flex-col min-w-0">
+<!-- 2. TOP NAV BAR (Docked, Sticky, No borders as per semantic shell mandate) -->
+<header class="sticky top-0 z-30 flex items-center justify-between px-6 h-16 w-full bg-clean-white dark:bg-club-pine shadow-sm">
+<!-- Breadcrumb & Event Anchor -->
+<div class="flex items-center gap-3">
+<button class="md:hidden text-runner-ink p-1 rounded hover:bg-surface-container" id="mobile-nav-toggle">
+<span class="material-symbols-outlined" data-icon="category">category</span>
+</button>
+<div class="flex items-center gap-2 text-trail-slate font-label-md text-label-md">
+<span class="font-headline-sm text-headline-sm font-bold text-runner-ink dark:text-clean-white">Kafr El-Sheikh Half Marathon 2025</span>
+<span class="text-outline-variant">/</span>
+<span class="text-trail-slate">Race Control</span>
+<span class="text-outline-variant">/</span>
+<span class="text-race-green font-semibold">Overview</span>
+</div>
+</div>
+<!-- Right Utilities & State Badges -->
+<div class="flex items-center gap-3 sm:gap-4">
+<!-- Gateway Status Pill -->
+<div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-field-green text-race-green border border-lane-divider font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-race-green animate-pulse"></span>
+<span class="font-semibold">Paymob / Fawry Live</span>
+</div>
+<!-- Dual Language Toggle (Interactive RTL/LTR switch) -->
+<button class="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-surface-container hover:bg-surface-container-high text-runner-ink transition-colors" id="lang-switch-btn" title="Toggle Arabic / English Layout">
+<span class="material-symbols-outlined text-sm" data-icon="sync_saved_loc">chevron_forward</span>
+<span>EN / عربي</span>
+</button>
+<!-- Secondary Link: Public Portal -->
+<a class="hidden lg:flex items-center gap-1 font-label-sm text-label-sm text-trail-slate hover:text-race-green transition-colors font-medium" href="#">
+<span>Public Portal</span>
+<span class="material-symbols-outlined text-sm" data-icon="category">category</span>
+</a>
+<!-- Notifications Alert Badge -->
+<button class="relative p-2 text-trail-slate hover:text-runner-ink rounded-lg hover:bg-surface-container transition-colors" title="Race Operational Alerts">
+<span class="material-symbols-outlined text-xl" data-icon="notifications">notifications</span>
+<span class="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-finish-red text-[10px] font-bold text-clean-white">3</span>
+</button>
+<!-- Profile Badge -->
+<div class="flex items-center pl-2">
+<img class="w-8 h-8 rounded-full object-cover border border-lane-divider" data-alt="A portrait of Chief Race Director in official tactical race marshall uniform against a calm modern athletic timing pavilion, crisp documentary photography in natural white lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBh_Hjwos25ONDQVLlbdogSYX1P9nO-DxLvmCCN74y8yUxQYHhBW3VEJNPX2VmHfSDanGkwW9xAEkR_0XGfgGTx_Op8TamCa9R95mctG_qC31sPf4IlehCcsNZXckU0UY1UDYs4IU45eYqrnPaWzpW7sNEiYpMHfSm7_FrHkf1UWu4NESpNrCDnkotRFae4qQ-drxXN7--Lvpk7ieCOEOUuA6Z8_xHLVa5_wJ5Ct3K5ZtvnozhTQ7jaxaOUl20fKpprQAo-qFKLC7E"/>
+</div>
+</div>
+</header>
+<!-- CONTENT CANVAS -->
+<main class="flex-1 p-6 md:p-8 space-y-6 max-w-7xl w-full mx-auto">
+<!-- 3. MAIN HEADER SECTION -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm font-bold tracking-wider text-trail-slate uppercase">RACE OPERATIONS</span>
+<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-primary-fixed text-runner-ink">SEASON 2025</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-runner-ink tracking-tight mt-1">Race overview</h1>
+<p class="font-body-md text-body-md text-trail-slate max-w-2xl mt-0.5">
+              Operational health, runner check-in intake, and live registration pacing for Kafr El-Sheikh Marathon &amp; 10K / 5K.
+            </p>
+</div>
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-clean-white border border-lane-divider text-runner-ink font-label-md text-label-md font-semibold hover:bg-trackside-mist transition-colors shadow-sm active:scale-[0.99]">
+<span class="material-symbols-outlined text-lg" data-icon="upload_file">upload_file</span>
+<span>Export CSV</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-race-green text-clean-white font-label-md text-label-md font-semibold hover:bg-club-pine transition-all shadow-sm active:scale-[0.99]">
+<span class="material-symbols-outlined text-lg" data-icon="directions_run">directions_run</span>
+<span>View registrations</span>
+</button>
+</div>
+</div>
+<!-- 4. COMPACT RACE-DAY SCHEDULE & COUNTDOWN CONTROL BANNER -->
+<div class="bg-clean-white border border-lane-divider rounded-xl p-4 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+<div class="flex items-start sm:items-center gap-3">
+<div class="p-2.5 rounded-lg bg-field-green text-race-green">
+<span class="material-symbols-outlined text-2xl" data-icon="event">event</span>
+</div>
+<div class="flex flex-col">
+<div class="flex flex-wrap items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-runner-ink font-bold">Race Day: Friday, Nov 21, 2025 • 06:00 AM EET</span>
+<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-field-green text-race-green border border-lane-divider flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-race-green animate-pulse"></span>
+                  Website Countdown: ACTIVE (T-minus 34d 14h 22m)
+                </span>
+</div>
+<p class="text-xs text-trail-slate mt-0.5">Kafr El-Sheikh University Stadium Start &amp; Finish Arena</p>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-lane-divider">
+<div class="flex items-center gap-2">
+<input class="font-mono-data text-xs border border-lane-divider rounded-lg px-2.5 py-1.5 bg-surface-container-lowest focus:border-race-green focus:ring-1 focus:ring-race-green text-runner-ink" type="date" value="2025-11-21"/>
+<input class="font-mono-data text-xs border border-lane-divider rounded-lg px-2 py-1.5 bg-surface-container-lowest focus:border-race-green focus:ring-1 focus:ring-race-green text-runner-ink" type="time" value="06:00"/>
+</div>
+<label class="flex items-center gap-1.5 cursor-pointer">
+<input checked="" class="rounded border-lane-divider text-race-green focus:ring-race-green" type="checkbox"/>
+<span class="font-label-sm text-label-sm text-trail-slate">Live Sync</span>
+</label>
+<button class="px-3 py-1.5 rounded-lg bg-race-green text-clean-white font-label-sm text-label-sm font-semibold hover:bg-club-pine transition-colors">
+              Update Schedule
+            </button>
+<a class="font-label-sm text-label-sm text-race-green hover:underline font-semibold ml-1" href="#">
+              Full Schedule Settings →
+            </a>
+</div>
+</div>
+<!-- 5. KPI CARDS (Bento / 4-grid) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<!-- KPI 1 -->
+<div class="bg-clean-white rounded-xl p-5 border border-lane-divider shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-trail-slate">
+<span class="font-label-md text-label-md font-medium">Total Registrations</span>
+<span class="material-symbols-outlined text-lg" data-icon="groups">groups</span>
+</div>
+<div class="my-3">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl font-bold text-runner-ink font-mono-data">3,480</span>
+<span class="text-xs text-trail-slate font-medium">/ 4,000 cap</span>
+</div>
+<div class="w-full bg-trackside-mist rounded-full h-1.5 mt-2 overflow-hidden">
+<div class="bg-race-green h-full rounded-full" style="width: 87%"></div>
+</div>
+</div>
+<div class="flex items-center justify-between text-xs">
+<span class="px-1.5 py-0.5 rounded bg-field-green text-race-green font-semibold font-mono-data">+142 today</span>
+<span class="text-trail-slate font-mono-data">87% filled</span>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="bg-clean-white rounded-xl p-5 border border-lane-divider shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-trail-slate">
+<span class="font-label-md text-label-md font-medium">Paid Entries</span>
+<span class="material-symbols-outlined text-lg text-race-green" data-icon="payments">payments</span>
+</div>
+<div class="my-3">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl font-bold text-runner-ink font-mono-data">3,120</span>
+<span class="text-xs text-race-green font-semibold">Confirmed</span>
+</div>
+<div class="w-full bg-trackside-mist rounded-full h-1.5 mt-2 overflow-hidden">
+<div class="bg-race-green h-full rounded-full" style="width: 89.6%"></div>
+</div>
+</div>
+<div class="flex items-center justify-between text-xs">
+<span class="text-trail-slate">Conversion Rate</span>
+<span class="font-mono-data font-bold text-runner-ink">89.6%</span>
+</div>
+</div>
+<!-- KPI 3 -->
+<div class="bg-clean-white rounded-xl p-5 border border-lane-divider shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-trail-slate">
+<span class="font-label-md text-label-md font-medium">Awaiting Payment</span>
+<span class="material-symbols-outlined text-lg text-runner-ink" data-icon="sync_saved_loc">chevron_forward</span>
+</div>
+<div class="my-3">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl font-bold text-runner-ink font-mono-data">360</span>
+<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-warm-sand text-runner-ink">Pending</span>
+</div>
+<div class="w-full bg-trackside-mist rounded-full h-1.5 mt-2 overflow-hidden">
+<div class="bg-outline h-full rounded-full" style="width: 10.4%"></div>
+</div>
+</div>
+<div class="flex items-center justify-between text-xs">
+<span class="text-trail-slate">Auto-release timeout</span>
+<span class="font-mono-data text-runner-ink">Within 24h</span>
+</div>
+</div>
+<!-- KPI 4 -->
+<div class="bg-clean-white rounded-xl p-5 border border-lane-divider shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-trail-slate">
+<span class="font-label-md text-label-md font-medium">Confirmed Revenue</span>
+<span class="material-symbols-outlined text-lg text-race-green" data-icon="sell">sell</span>
+</div>
+<div class="my-3">
+<div class="flex items-baseline gap-2">
+<span class="font-headline-xl text-headline-xl font-bold text-runner-ink font-mono-data">1,248,500</span>
+<span class="text-xs font-bold text-trail-slate">EGP</span>
+</div>
+<div class="w-full bg-trackside-mist rounded-full h-1.5 mt-2 overflow-hidden">
+<div class="bg-race-green h-full rounded-full" style="width: 93%"></div>
+</div>
+</div>
+<div class="flex items-center justify-between text-xs">
+<span class="text-trail-slate">Avg entry price</span>
+<span class="font-mono-data font-semibold text-runner-ink">358.7 EGP</span>
+</div>
+</div>
+</div>
+<!-- 6. TWO-COLUMN ANALYTICS ROW -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<!-- Left Column: 7-Day Confirmed Revenue Bar Chart (7 Cols) -->
+<div class="lg:col-span-7 bg-clean-white rounded-xl p-6 border border-lane-divider shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between">
+<div>
+<h3 class="font-headline-md text-headline-md font-bold text-runner-ink">7-Day Confirmed Revenue</h3>
+<p class="font-label-sm text-label-sm text-trail-slate mt-0.5">Kafr El-Sheikh Fawry POS &amp; Paymob Cards</p>
+</div>
+<div class="text-right">
+<span class="font-headline-sm text-headline-sm font-bold text-race-green font-mono-data">EGP 184,200</span>
+<p class="text-xs text-trail-slate">this week</p>
+</div>
+</div>
+<!-- Bar chart visualization -->
+<div class="mt-8 grid grid-cols-7 gap-3 items-end h-48 pt-6 pb-2 border-b border-lane-divider px-2">
+<!-- Sat -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer h-full justify-end">
+<div class="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-mono-data text-clean-white bg-runner-ink px-1.5 py-0.5 rounded shadow">
+                    18.4k
+                  </div>
+<div class="w-full bg-field-green group-hover:bg-race-green transition-colors rounded-t" style="height: 48%"></div>
+<span class="text-xs font-semibold text-trail-slate font-mono-data">Sat</span>
+</div>
+<!-- Sun -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer h-full justify-end">
+<div class="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-mono-data text-clean-white bg-runner-ink px-1.5 py-0.5 rounded shadow">
+                    22.1k
+                  </div>
+<div class="w-full bg-field-green group-hover:bg-race-green transition-colors rounded-t" style="height: 60%"></div>
+<span class="text-xs font-semibold text-trail-slate font-mono-data">Sun</span>
+</div>
+<!-- Mon -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer h-full justify-end">
+<div class="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-mono-data text-clean-white bg-runner-ink px-1.5 py-0.5 rounded shadow">
+                    25.8k
+                  </div>
+<div class="w-full bg-field-green group-hover:bg-race-green transition-colors rounded-t" style="height: 72%"></div>
+<span class="text-xs font-semibold text-trail-slate font-mono-data">Mon</span>
+</div>
+<!-- Tue -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer h-full justify-end">
+<div class="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-mono-data text-clean-white bg-runner-ink px-1.5 py-0.5 rounded shadow">
+                    31.0k
+                  </div>
+<div class="w-full bg-field-green group-hover:bg-race-green transition-colors rounded-t" style="height: 84%"></div>
+<span class="text-xs font-semibold text-trail-slate font-mono-data">Tue</span>
+</div>
+<!-- Wed -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer h-full justify-end">
+<div class="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-mono-data text-clean-white bg-runner-ink px-1.5 py-0.5 rounded shadow">
+                    29.5k
+                  </div>
+<div class="w-full bg-field-green group-hover:bg-race-green transition-colors rounded-t" style="height: 78%"></div>
+<span class="text-xs font-semibold text-trail-slate font-mono-data">Wed</span>
+</div>
+<!-- Thu -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer h-full justify-end">
+<div class="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-mono-data text-clean-white bg-runner-ink px-1.5 py-0.5 rounded shadow">
+                    36.2k
+                  </div>
+<div class="w-full bg-race-green rounded-t" style="height: 94%"></div>
+<span class="text-xs font-bold text-runner-ink font-mono-data">Thu</span>
+</div>
+<!-- Fri (Today) -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer h-full justify-end">
+<div class="opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-mono-data text-clean-white bg-runner-ink px-1.5 py-0.5 rounded shadow">
+                    21.2k
+                  </div>
+<div class="w-full bg-primary-fixed-dim group-hover:bg-race-green transition-colors rounded-t" style="height: 55%"></div>
+<span class="text-xs font-semibold text-race-green font-mono-data">Fri</span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-between text-xs text-trail-slate mt-4 pt-2">
+<span class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-race-green"></span> Confirmed Bookings
+              </span>
+<span class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary-fixed-dim"></span> Intake in Progress
+              </span>
+<span>Updated: 3 mins ago</span>
+</div>
+</div>
+<!-- Right Column: Race Category Allocation & Cap Progress (5 Cols) -->
+<div class="lg:col-span-5 bg-clean-white rounded-xl p-6 border border-lane-divider shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-4">
+<h3 class="font-headline-md text-headline-md font-bold text-runner-ink">Category Allocation</h3>
+<span class="font-label-sm text-label-sm text-race-green font-semibold hover:underline cursor-pointer">Adjust Caps</span>
+</div>
+<div class="space-y-4">
+<!-- Category 1: Half Marathon -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between text-xs">
+<span class="font-semibold text-runner-ink">21.1K Half Marathon</span>
+<span class="font-mono-data font-medium text-trail-slate">
+<strong class="text-runner-ink">1,250</strong> / 1,500 <span class="text-race-green font-semibold">(83%)</span>
+</span>
+</div>
+<div class="w-full bg-trackside-mist rounded-full h-2 overflow-hidden">
+<div class="bg-race-green h-full rounded-full transition-all duration-300" style="width: 83%"></div>
+</div>
+</div>
+<!-- Category 2: 10K Loop -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between text-xs">
+<div class="flex items-center gap-1.5">
+<span class="font-semibold text-runner-ink">10K Kafr El-Sheikh Loop</span>
+<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-error-container text-finish-red">Almost Full</span>
+</div>
+<span class="font-mono-data font-medium text-trail-slate">
+<strong class="text-runner-ink">1,420</strong> / 1,500 <span class="text-finish-red font-semibold">(94%)</span>
+</span>
+</div>
+<div class="w-full bg-trackside-mist rounded-full h-2 overflow-hidden">
+<div class="bg-finish-red h-full rounded-full transition-all duration-300" style="width: 94%"></div>
+</div>
+</div>
+<!-- Category 3: 5K Fun Run -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between text-xs">
+<span class="font-semibold text-runner-ink">5K Community Fun Run</span>
+<span class="font-mono-data font-medium text-trail-slate">
+<strong class="text-runner-ink">650</strong> / 800 <span class="text-race-green font-semibold">(81%)</span>
+</span>
+</div>
+<div class="w-full bg-trackside-mist rounded-full h-2 overflow-hidden">
+<div class="bg-race-green h-full rounded-full transition-all duration-300" style="width: 81%"></div>
+</div>
+</div>
+<!-- Category 4: 1K Kids Dash -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between text-xs">
+<span class="font-semibold text-runner-ink">1K Kids Dash</span>
+<span class="font-mono-data font-medium text-trail-slate">
+<strong class="text-runner-ink">160</strong> / 200 <span class="text-race-green font-semibold">(80%)</span>
+</span>
+</div>
+<div class="w-full bg-trackside-mist rounded-full h-2 overflow-hidden">
+<div class="bg-race-green h-full rounded-full transition-all duration-300" style="width: 80%"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-6 pt-3 border-t border-lane-divider flex items-center justify-between text-xs text-trail-slate">
+<span>Total Race Allocation: 4,000 slots</span>
+<span class="font-mono-data text-runner-ink font-semibold">Remaining: 520</span>
+</div>
+</div>
+</div>
+<!-- 7. RECENT REGISTRATIONS DATA TABLE SECTION -->
+<div class="bg-clean-white rounded-xl border border-lane-divider shadow-sm overflow-hidden">
+<!-- Filters & Operational Toolbar -->
+<div class="p-4 border-b border-lane-divider flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+<div class="flex flex-wrap items-center gap-3">
+<!-- Search Bar -->
+<div class="relative min-w-[240px]">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-trail-slate text-sm" data-icon="sync_saved_loc">chevron_forward</span>
+<input class="w-full pl-9 pr-3 py-1.5 text-xs bg-surface-container-low border border-lane-divider rounded-lg focus:border-race-green focus:ring-1 focus:ring-race-green font-body-sm text-runner-ink" placeholder="Search BIB, name, or phone..." type="text"/>
+</div>
+<!-- Distance Filter -->
+<div class="flex items-center gap-1 bg-surface-container-low p-0.5 rounded-lg border border-lane-divider text-xs">
+<button class="px-2.5 py-1 rounded bg-clean-white text-runner-ink font-semibold shadow-xs">All</button>
+<button class="px-2.5 py-1 rounded text-trail-slate hover:text-runner-ink">21K</button>
+<button class="px-2.5 py-1 rounded text-trail-slate hover:text-runner-ink">10K</button>
+<button class="px-2.5 py-1 rounded text-trail-slate hover:text-runner-ink">5K</button>
+</div>
+<!-- Status Dropdown -->
+<select class="text-xs bg-surface-container-low border border-lane-divider rounded-lg px-2.5 py-1.5 text-runner-ink font-medium focus:border-race-green focus:ring-1 focus:ring-race-green">
+<option>All Statuses</option>
+<option>Paid Only</option>
+<option>Awaiting Payment</option>
+<option>Expired / Void</option>
+</select>
+</div>
+<div class="flex items-center gap-2 text-xs text-trail-slate self-end sm:self-center">
+<span>Showing 4 of 3,480 runners</span>
+<button class="p-1 hover:text-runner-ink rounded border border-lane-divider">
+<span class="material-symbols-outlined text-sm" data-icon="sync_saved_loc">chevron_forward</span>
+</button>
+</div>
+</div>
+<!-- Responsive Data Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse text-xs">
+<thead class="bg-trackside-mist text-trail-slate border-b border-lane-divider font-label-sm uppercase tracking-wider">
+<tr>
+<th class="py-3 px-4">BIB</th>
+<th class="py-3 px-4">Runner</th>
+<th class="py-3 px-4">Age &amp; Group</th>
+<th class="py-3 px-4">Distance</th>
+<th class="py-3 px-4">Kit &amp; Shirt</th>
+<th class="py-3 px-4">Reg Ref</th>
+<th class="py-3 px-4">Amount</th>
+<th class="py-3 px-4">Status</th>
+<th class="py-3 px-4">Registered</th>
+<th class="py-3 px-4 text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-lane-divider font-body-md text-runner-ink">
+<!-- Row 1 -->
+<tr class="hover:bg-trackside-mist transition-colors group">
+<td class="py-3 px-4 font-mono-data font-bold text-runner-ink">
+<span class="px-2 py-0.5 rounded bg-surface-container border border-lane-divider">#21-0482</span>
+</td>
+<td class="py-3 px-4">
+<div class="font-semibold text-runner-ink">Ahmed Mansour</div>
+<div class="text-[11px] text-trail-slate">a.mansour@gmail.com</div>
+</td>
+<td class="py-3 px-4 font-medium text-runner-ink">
+                    29 <span class="text-trail-slate font-mono-data">(M 25-29)</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-surface-container-high text-runner-ink">
+                      Half Marathon 21K
+                    </span>
+</td>
+<td class="py-3 px-4 text-trail-slate">
+<span class="font-semibold text-runner-ink">L</span> (Jersey + Bag)
+                  </td>
+<td class="py-3 px-4 font-mono-data text-trail-slate">
+                    KFS-84920
+                  </td>
+<td class="py-3 px-4 font-mono-data font-semibold text-runner-ink">
+                    450 EGP
+                  </td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-field-green text-race-green border border-lane-divider">
+<span class="w-1.5 h-1.5 rounded-full bg-race-green"></span>
+                      Paid
+                    </span>
+</td>
+<td class="py-3 px-4 text-trail-slate text-[11px] font-mono-data">
+                    Today, 14:22
+                  </td>
+<td class="py-3 px-4 text-right">
+<button class="px-2.5 py-1 rounded bg-clean-white border border-lane-divider text-runner-ink font-semibold hover:bg-surface-container transition-colors shadow-xs">
+                      Details
+                    </button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-trackside-mist transition-colors group">
+<td class="py-3 px-4 font-mono-data font-bold text-runner-ink">
+<span class="px-2 py-0.5 rounded bg-surface-container border border-lane-divider">#10-1109</span>
+</td>
+<td class="py-3 px-4">
+<div class="font-semibold text-runner-ink">Nour El-Din Hassan</div>
+<div class="text-[11px] text-trail-slate">nour.hassan@outlook.com</div>
+</td>
+<td class="py-3 px-4 font-medium text-runner-ink">
+                    34 <span class="text-trail-slate font-mono-data">(M 30-34)</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-surface-container-high text-runner-ink">
+                      10K Loop
+                    </span>
+</td>
+<td class="py-3 px-4 text-trail-slate">
+<span class="font-semibold text-runner-ink">M</span> (Jersey + Bag)
+                  </td>
+<td class="py-3 px-4 font-mono-data text-trail-slate">
+                    KFS-84921
+                  </td>
+<td class="py-3 px-4 font-mono-data font-semibold text-runner-ink">
+                    350 EGP
+                  </td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warm-sand text-runner-ink border border-lane-divider">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                      Awaiting Payment
+                    </span>
+</td>
+<td class="py-3 px-4 text-trail-slate text-[11px] font-mono-data">
+                    Today, 13:45
+                  </td>
+<td class="py-3 px-4 text-right">
+<button class="px-2.5 py-1 rounded bg-clean-white border border-lane-divider text-runner-ink font-semibold hover:bg-surface-container transition-colors shadow-xs">
+                      Details
+                    </button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-trackside-mist transition-colors group">
+<td class="py-3 px-4 font-mono-data font-bold text-runner-ink">
+<span class="px-2 py-0.5 rounded bg-surface-container border border-lane-divider">#21-0014</span>
+</td>
+<td class="py-3 px-4">
+<div class="font-semibold text-runner-ink">Mariam Zaki</div>
+<div class="text-[11px] text-trail-slate">mariam.zaki99@gmail.com</div>
+</td>
+<td class="py-3 px-4 font-medium text-runner-ink">
+                    26 <span class="text-trail-slate font-mono-data">(F 25-29)</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-surface-container-high text-runner-ink">
+                      21K Half Marathon
+                    </span>
+</td>
+<td class="py-3 px-4 text-trail-slate">
+<span class="font-semibold text-runner-ink">S</span> (Jersey + Bag)
+                  </td>
+<td class="py-3 px-4 font-mono-data text-trail-slate">
+                    KFS-84922
+                  </td>
+<td class="py-3 px-4 font-mono-data font-semibold text-runner-ink">
+                    450 EGP
+                  </td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-field-green text-race-green border border-lane-divider">
+<span class="w-1.5 h-1.5 rounded-full bg-race-green"></span>
+                      Paid
+                    </span>
+</td>
+<td class="py-3 px-4 text-trail-slate text-[11px] font-mono-data">
+                    Today, 11:10
+                  </td>
+<td class="py-3 px-4 text-right">
+<button class="px-2.5 py-1 rounded bg-clean-white border border-lane-divider text-runner-ink font-semibold hover:bg-surface-container transition-colors shadow-xs">
+                      Details
+                    </button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-trackside-mist transition-colors group">
+<td class="py-3 px-4 font-mono-data font-bold text-runner-ink">
+<span class="px-2 py-0.5 rounded bg-surface-container border border-lane-divider">#05-0322</span>
+</td>
+<td class="py-3 px-4">
+<div class="font-semibold text-runner-ink">Youssef Ibrahim</div>
+<div class="text-[11px] text-trail-slate">youssef.ibrahim@yahoo.com</div>
+</td>
+<td class="py-3 px-4 font-medium text-runner-ink">
+                    19 <span class="text-trail-slate font-mono-data">(M 18-24)</span>
+</td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-surface-container-high text-runner-ink">
+                      5K Fun Run
+                    </span>
+</td>
+<td class="py-3 px-4 text-trail-slate">
+<span class="font-semibold text-runner-ink">XL</span> (Standard)
+                  </td>
+<td class="py-3 px-4 font-mono-data text-trail-slate">
+                    KFS-84923
+                  </td>
+<td class="py-3 px-4 font-mono-data font-semibold text-runner-ink">
+                    250 EGP
+                  </td>
+<td class="py-3 px-4">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-field-green text-race-green border border-lane-divider">
+<span class="w-1.5 h-1.5 rounded-full bg-race-green"></span>
+                      Paid
+                    </span>
+</td>
+<td class="py-3 px-4 text-trail-slate text-[11px] font-mono-data">
+                    Yesterday, 22:04
+                  </td>
+<td class="py-3 px-4 text-right">
+<button class="px-2.5 py-1 rounded bg-clean-white border border-lane-divider text-runner-ink font-semibold hover:bg-surface-container transition-colors shadow-xs">
+                      Details
+                    </button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer Pagination -->
+<div class="p-3 border-t border-lane-divider bg-trackside-mist flex items-center justify-between text-xs text-trail-slate">
+<span class="font-mono-data">Page 1 of 870</span>
+<div class="flex items-center gap-1">
+<button class="px-2.5 py-1 rounded border border-lane-divider bg-clean-white hover:bg-surface-container disabled:opacity-50" disabled="">Previous</button>
+<button class="px-2.5 py-1 rounded border border-lane-divider bg-clean-white hover:bg-surface-container">Next</button>
+</div>
+</div>
+</div>
+<!-- 8. DANGER ZONE CARD (Isolated, Test Data Flush) -->
+<div class="bg-clean-white rounded-xl p-5 border border-finish-red/30 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+<div class="flex items-start gap-3">
+<div class="p-2 rounded-lg bg-error-container text-finish-red">
+<span class="material-symbols-outlined text-xl" data-icon="monitor_heart">monitor_heart</span>
+</div>
+<div>
+<h4 class="font-headline-sm text-headline-sm font-bold text-finish-red">Order reset &amp; test data wipe</h4>
+<p class="font-body-sm text-body-sm text-trail-slate mt-0.5">
+                This will remove all pending and completed order test batches prior to live timing gun arming.
+              </p>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+<input class="text-xs font-mono-data px-3 py-2 border border-lane-divider rounded-lg focus:border-finish-red focus:ring-1 focus:ring-finish-red text-runner-ink bg-surface-container-low flex-1 md:flex-none" placeholder='Type "CONFIRM-RESET"' type="text"/>
+<button class="px-4 py-2 rounded-lg bg-finish-red text-clean-white font-label-md text-label-md font-semibold hover:bg-tertiary transition-colors shadow-xs active:scale-[0.99] whitespace-nowrap">
+              Remove all orders
+            </button>
+</div>
+</div>
+</main>
+<!-- OPERATIONAL FOOTER -->
+<footer class="mt-auto px-6 py-4 border-t border-lane-divider bg-clean-white text-xs text-trail-slate flex flex-col sm:flex-row items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="font-semibold text-runner-ink">KFS Runners Race Control</span>
+<span>•</span>
+<span>Official Kafr El-Sheikh Athletic Federation Partner</span>
+</div>
+<div class="flex items-center gap-3 font-mono-data">
+<span>Release v4.2.1-prod</span>
+<span>•</span>
+<span class="text-race-green font-semibold">Gun Clock Sync: OK</span>
+</div>
+</footer>
+</div>
+</div>
+<!-- Micro-interactions Script -->
+<script>
+    // Dual language direction toggle
+    const langBtn = document.getElementById('lang-switch-btn');
+    langBtn?.addEventListener('click', () => {
+      const currentDir = document.documentElement.getAttribute('dir') || 'ltr';
+      if (currentDir === 'ltr') {
+        document.documentElement.setAttribute('dir', 'rtl');
+        document.documentElement.setAttribute('lang', 'ar');
+      } else {
+        document.documentElement.setAttribute('dir', 'ltr');
+        document.documentElement.setAttribute('lang', 'en');
+      }
+    });
+
+    // Mobile nav simple drawer toggle
+    const mobileToggle = document.getElementById('mobile-nav-toggle');
+    const sideRail = document.querySelector('aside');
+    mobileToggle?.addEventListener('click', () => {
+      sideRail.classList.toggle('hidden');
+    });
+  </script>
+</body></html>
