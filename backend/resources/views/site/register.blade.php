@@ -470,6 +470,9 @@
                         birthDate: sec.querySelector('input[name$="[birthDate]"]')?.value || '',
                         gender: sec.querySelector('select[name$="[gender]"]')?.value || '',
                         idNumber: sec.querySelector('input[name$="[idNumber]"]')?.value || '',
+                        linkedToken: sec.querySelector('.kfs-linked-token')?.value || '',
+                        linkedEmail: sec.querySelector('.kfs-lookup-email')?.value || '',
+                        maskedId: sec.querySelector('.kfs-linked-token')?.dataset.maskedId || '',
                     };
                 }
             });
@@ -538,6 +541,9 @@
                 const valDob = saved.birthDate || '';
                 const valGender = saved.gender || '';
                 const valId = saved.idNumber || '';
+                const valLinkedToken = saved.linkedToken || '';
+                const valLinkedEmail = saved.linkedEmail || '';
+                const valMaskedId = saved.maskedId || '';
 
                 section.innerHTML = `
                     <div class="kfs-attendee-header">
@@ -553,13 +559,13 @@
                             <small>{{ __('Enter their email to link their saved account in one click (no code needed).') }}</small>
                         </div>
                         <div class="kfs-lookup-row">
-                            <input type="email" class="kfs-lookup-email" dir="ltr" placeholder="{{ __('Runner registered email') }}" autocomplete="off">
+                            <input type="email" class="kfs-lookup-email" dir="ltr" placeholder="{{ __('Runner registered email') }}" autocomplete="off" value="${escapeHtml(valLinkedEmail)}">
                             <button type="button" class="kfs-lookup-send-btn">{{ __('Load runner') }}</button>
                             <button type="button" class="kfs-lookup-unlink-btn kfs-ticket-remove-btn" hidden>{{ __('Unlink') }}</button>
                         </div>
                         <div class="kfs-lookup-msg" hidden></div>
                     </div>
-                    <input type="hidden" name="runners[${idx + 1}][linkedRunnerToken]" class="kfs-linked-token" id="input-linkedToken-${tNum}" value="">
+                    <input type="hidden" name="runners[${idx + 1}][linkedRunnerToken]" class="kfs-linked-token" id="input-linkedToken-${tNum}" value="${escapeHtml(valLinkedToken)}" data-masked-id="${escapeHtml(valMaskedId)}">
                     <div class="form-grid two-col">
                         <label>{{ __('First name') }} <b>*</b>
                             <div class="kfs-field-wrap">
@@ -573,13 +579,13 @@
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label>{{ __('Date of birth') }} ${requiredRunnerFields.includes('birthDate') ? '<b>*</b>' : ''}
+                        <label data-sensitive-field="1">{{ __('Date of birth') }} ${requiredRunnerFields.includes('birthDate') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
                                 <input ${requiredRunnerFields.includes('birthDate') ? 'required' : ''} type="date" name="runners[${idx + 1}][birthDate]" id="input-birthDate-${tNum}" max="{{ now()->subDay()->toDateString() }}" value="${escapeHtml(valDob)}">
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label>{{ __('Gender') }} ${requiredRunnerFields.includes('gender') ? '<b>*</b>' : ''}
+                        <label data-sensitive-field="1">{{ __('Gender') }} ${requiredRunnerFields.includes('gender') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
                                 <span class="select-wrap">
                                     <select ${requiredRunnerFields.includes('gender') ? 'required' : ''} name="runners[${idx + 1}][gender]" id="input-gender-${tNum}">
@@ -592,7 +598,7 @@
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label class="full-span">{{ __('ID / Passport number') }} ${requiredRunnerFields.includes('idNumber') ? '<b>*</b>' : ''}
+                        <label class="full-span" data-sensitive-field="1">{{ __('ID / Passport number') }} ${requiredRunnerFields.includes('idNumber') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
                                 <input ${requiredRunnerFields.includes('idNumber') ? 'required' : ''} name="runners[${idx + 1}][idNumber]" id="input-idNumber-${tNum}" placeholder="{{ __('ID / Passport number') }}" value="${escapeHtml(valId)}">
                                 <span class="kfs-validation-badge">✓</span>
@@ -653,8 +659,15 @@
 
                     const setLinkedState = (linked, maskedId = '') => {
                         if (unlinkBtn) unlinkBtn.hidden = !linked;
+                        if (tokenInput) tokenInput.dataset.maskedId = linked ? maskedId : '';
+                        section.querySelectorAll('[data-sensitive-field="1"]').forEach(lbl => {
+                            lbl.hidden = linked;
+                        });
                         [dob, gen, idn].forEach(el => {
                             if (!el) return;
+                            // Clear any prior red/green validation error classes immediately
+                            el.classList.remove('is-valid', 'is-invalid');
+                            el.closest('.kfs-field-wrap')?.classList.remove('is-valid', 'is-invalid');
                             if (linked) {
                                 el.dataset.wasRequired = el.required ? '1' : '0';
                                 el.required = false;
@@ -667,9 +680,14 @@
                                 if (el === idn) el.placeholder = @json(__('ID / Passport number'));
                             }
                         });
-                        if (fn) fn.readOnly = linked;
-                        if (ln) ln.readOnly = linked;
+                        if (fn) { fn.readOnly = linked; if (linked && fn.value.trim()) checkField(fn, true); }
+                        if (ln) { ln.readOnly = linked; if (linked && ln.value.trim()) checkField(ln, true); }
                     };
+
+                    if (valLinkedToken) {
+                        setLinkedState(true, valMaskedId);
+                        setMsg(@json(__('Runner account linked! Private ID & date of birth will be applied securely on submit.')) + (valMaskedId ? ` (${valMaskedId})` : ''), true);
+                    }
 
                     unlinkBtn?.addEventListener('click', () => {
                         if (tokenInput) tokenInput.value = '';
@@ -946,15 +964,25 @@
                 );
             }
 
-            runnerFields.push(
-                { id: `input-birthDate${pfx}`, valid: el => {
-                    if (!el || !el.value) return !requiredRunnerFields.includes('birthDate');
-                    const d = new Date(el.value);
-                    return !isNaN(d.getTime()) && d < new Date();
-                }},
-                { id: `input-gender${pfx}`, valid: el => el && (!!el.value || !requiredRunnerFields.includes('gender')) },
-                { id: `input-idNumber${pfx}`, valid: el => el && (el.value.trim().length >= 4 || (!el.value.trim() && !requiredRunnerFields.includes('idNumber'))) }
-            );
+            const isLinkedRunner = i > 0 && !!(document.getElementById(`input-linkedToken-${i + 1}`)?.value);
+            if (!isLinkedRunner) {
+                runnerFields.push(
+                    { id: `input-birthDate${pfx}`, valid: el => {
+                        if (!el || !el.value) return !requiredRunnerFields.includes('birthDate');
+                        const d = new Date(el.value);
+                        return !isNaN(d.getTime()) && d < new Date();
+                    }},
+                    { id: `input-gender${pfx}`, valid: el => el && (!!el.value || !requiredRunnerFields.includes('gender')) },
+                    { id: `input-idNumber${pfx}`, valid: el => el && (el.value.trim().length >= 4 || (!el.value.trim() && !requiredRunnerFields.includes('idNumber'))) }
+                );
+            } else {
+                // Ensure no stale red error styling remains on hidden/linked sensitive fields
+                ['birthDate', 'gender', 'idNumber'].forEach(f => {
+                    const el = document.getElementById(`input-${f}${pfx}`);
+                    el?.classList.remove('is-invalid', 'is-valid');
+                    el?.closest('.kfs-field-wrap')?.classList.remove('is-invalid', 'is-valid');
+                });
+            }
 
             for (const item of runnerFields) {
                 const el = document.getElementById(item.id);
