@@ -8,7 +8,7 @@ on:
 jobs:
   deploy:
     name: Deploy to Hostinger Server
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Execute Remote SSH Commands to Deploy
         uses: appleboy/ssh-action@v1.0.3
