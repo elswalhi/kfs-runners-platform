@@ -467,6 +467,8 @@
                     savedAttendeeValues[tid] = {
                         firstName: sec.querySelector('input[name$="[firstName]"]')?.value || '',
                         lastName: sec.querySelector('input[name$="[lastName]"]')?.value || '',
+                        email: sec.querySelector('input[name$="[email]"]')?.value || '',
+                        phone: sec.querySelector('input[name$="[phone]"]')?.value || '',
                         birthDate: sec.querySelector('input[name$="[birthDate]"]')?.value || '',
                         gender: sec.querySelector('select[name$="[gender]"]')?.value || '',
                         idNumber: sec.querySelector('input[name$="[idNumber]"]')?.value || '',
@@ -536,6 +538,8 @@
                 const saved = savedAttendeeValues[t.id] || {};
                 const valFn = saved.firstName || '';
                 const valLn = saved.lastName || '';
+                const valEmail = saved.email || '';
+                const valPhone = saved.phone || '';
                 const valDob = saved.birthDate || '';
                 const valGender = saved.gender || '';
                 const valId = saved.idNumber || '';
@@ -573,13 +577,25 @@
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label data-sensitive-field="1">{{ __('Date of birth') }} ${requiredRunnerFields.includes('birthDate') ? '<b>*</b>' : ''}
+                        <label>{{ __('Email address') }}
+                            <div class="kfs-field-wrap">
+                                <input type="email" name="runners[${idx + 1}][email]" id="input-email-${tNum}" autocomplete="email" placeholder="you@example.com" value="${escapeHtml(valEmail)}">
+                                <span class="kfs-validation-badge">✓</span>
+                            </div>
+                        </label>
+                        <label>{{ __('Phone number') }}
+                            <div class="kfs-field-wrap">
+                                <input type="tel" name="runners[${idx + 1}][phone]" id="input-phone-${tNum}" autocomplete="tel" placeholder="010 1234 5678" value="${escapeHtml(valPhone)}">
+                                <span class="kfs-validation-badge">✓</span>
+                            </div>
+                        </label>
+                        <label>{{ __('Date of birth') }} ${requiredRunnerFields.includes('birthDate') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
                                 <input ${requiredRunnerFields.includes('birthDate') ? 'required' : ''} type="date" name="runners[${idx + 1}][birthDate]" id="input-birthDate-${tNum}" max="{{ now()->subDay()->toDateString() }}" value="${escapeHtml(valDob)}">
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label data-sensitive-field="1">{{ __('Gender') }} ${requiredRunnerFields.includes('gender') ? '<b>*</b>' : ''}
+                        <label>{{ __('Gender') }} ${requiredRunnerFields.includes('gender') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
                                 <span class="select-wrap">
                                     <select ${requiredRunnerFields.includes('gender') ? 'required' : ''} name="runners[${idx + 1}][gender]" id="input-gender-${tNum}">
@@ -592,7 +608,7 @@
                                 <span class="kfs-validation-badge">✓</span>
                             </div>
                         </label>
-                        <label class="full-span" data-sensitive-field="1">{{ __('ID / Passport number') }} ${requiredRunnerFields.includes('idNumber') ? '<b>*</b>' : ''}
+                        <label class="full-span">{{ __('ID / Passport number') }} ${requiredRunnerFields.includes('idNumber') ? '<b>*</b>' : ''}
                             <div class="kfs-field-wrap">
                                 <input ${requiredRunnerFields.includes('idNumber') ? 'required' : ''} name="runners[${idx + 1}][idNumber]" id="input-idNumber-${tNum}" placeholder="{{ __('ID / Passport number') }}" value="${escapeHtml(valId)}">
                                 <span class="kfs-validation-badge">✓</span>
@@ -624,6 +640,8 @@
                 // Attach live field validation listeners to dynamic fields
                 const fn = section.querySelector(`#input-firstName-${tNum}`);
                 const ln = section.querySelector(`#input-lastName-${tNum}`);
+                const em = section.querySelector(`#input-email-${tNum}`);
+                const ph = section.querySelector(`#input-phone-${tNum}`);
                 const dob = section.querySelector(`#input-birthDate-${tNum}`);
                 const gen = section.querySelector(`#input-gender-${tNum}`);
                 const idn = section.querySelector(`#input-idNumber-${tNum}`);
@@ -631,6 +649,8 @@
                 const checkField = (el, valid) => window.kfsSetFieldState?.(el, valid, (el?.value?.length || 0) > 0);
                 if (fn) { fn.addEventListener('input', () => checkField(fn, fn.value.trim().length >= 2)); fn.addEventListener('blur', () => checkField(fn, fn.value.trim().length >= 2)); }
                 if (ln) { ln.addEventListener('input', () => checkField(ln, ln.value.trim().length >= 2)); ln.addEventListener('blur', () => checkField(ln, ln.value.trim().length >= 2)); }
+                if (em) { em.addEventListener('input', () => checkField(em, !em.value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim()))); }
+                if (ph) { ph.addEventListener('input', () => checkField(ph, !ph.value.trim() || ph.value.replace(/\D+/g, '').length >= 7)); }
                 if (dob) { dob.addEventListener('change', () => checkField(dob, !!dob.value && new Date(dob.value) < new Date())); }
                 if (gen) { gen.addEventListener('change', () => checkField(gen, !!gen.value)); }
                 if (idn) { idn.addEventListener('input', () => checkField(idn, idn.value.trim().length >= 4)); idn.addEventListener('blur', () => checkField(idn, idn.value.trim().length >= 4)); }
@@ -672,6 +692,8 @@
                             } else {
                                 if (fn && data.runner.firstName) { fn.value = data.runner.firstName; checkField(fn, true); }
                                 if (ln && data.runner.lastName) { ln.value = data.runner.lastName; checkField(ln, true); }
+                                if (em && data.runner.email) { em.value = data.runner.email; checkField(em, true); }
+                                if (ph && data.runner.phone) { ph.value = data.runner.phone; checkField(ph, true); }
                                 if (dob && data.runner.birthDate) { dob.value = data.runner.birthDate; checkField(dob, true); }
                                 if (gen && data.runner.gender) { gen.value = data.runner.gender; checkField(gen, true); }
                                 if (idn && data.runner.idNumber) { idn.value = data.runner.idNumber; checkField(idn, true); }

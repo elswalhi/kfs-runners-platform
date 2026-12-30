@@ -40,6 +40,8 @@ class RunnerLookupTest extends TestCase
             ->assertJsonPath('found', true)
             ->assertJsonPath('runner.firstName', 'Youssef')
             ->assertJsonPath('runner.lastName', 'Kamal')
+            ->assertJsonPath('runner.email', 'friend@example.com')
+            ->assertJsonPath('runner.phone', '01012345678')
             ->assertJsonPath('runner.birthDate', '1994-06-15')
             ->assertJsonPath('runner.gender', 'male')
             ->assertJsonPath('runner.idNumber', '29406151234567');
@@ -94,6 +96,8 @@ class RunnerLookupTest extends TestCase
                 [
                     'firstName' => 'Youssef',
                     'lastName' => 'Kamal',
+                    'email' => 'friend@example.com',
+                    'phone' => '01012345678',
                     'birthDate' => '1994-06-15',
                     'gender' => 'male',
                     'idNumber' => '29406151234567',
@@ -106,6 +110,8 @@ class RunnerLookupTest extends TestCase
 
         $saved = Registration::where('first_name', 'Youssef')->firstOrFail();
         $this->assertSame('Kamal', $saved->last_name);
+        $this->assertSame('friend@example.com', $saved->email);
+        $this->assertSame('01012345678', $saved->phone);
         $this->assertSame('29406151234567', $saved->decryptedIdNumber());
         $this->assertSame('1994-06-15', $saved->birth_date->toDateString());
         $this->assertSame('male', $saved->gender);
