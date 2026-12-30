@@ -1017,5 +1017,6 @@
     "No registered runner account found for this email. You can enter details manually below.": "لا يوجد حساب عداء مسجّل بهذا البريد. يمكنك إدخال البيانات يدوياً بالأسفل.",
     "Runner account linked! Private ID & date of birth will be applied securely on submit.": "تم ربط حساب العداء! سيتم تطبيق رقم الهوية وتاريخ الميلاد بشكل آمن عند الإرسال.",
     "Runner account linked!": "تم ربط حساب العداء!",
-    "Too many lookup attempts. Please try again in a minute.": "محاولات كثيرة جداً. يرجى المحاولة بعد دقيقة."
+    "Too many lookup attempts. Please try again in a minute.": "محاولات كثيرة جداً. يرجى المحاولة بعد دقيقة.",
+    "Enter their registered email to automatically fill all details below.": "أدخل بريده المسجّل لتعبئة جميع بياناته بالأسفل تلقائياً."
 }

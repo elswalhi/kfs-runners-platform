@@ -470,9 +470,7 @@
                         birthDate: sec.querySelector('input[name$="[birthDate]"]')?.value || '',
                         gender: sec.querySelector('select[name$="[gender]"]')?.value || '',
                         idNumber: sec.querySelector('input[name$="[idNumber]"]')?.value || '',
-                        linkedToken: sec.querySelector('.kfs-linked-token')?.value || '',
                         linkedEmail: sec.querySelector('.kfs-lookup-email')?.value || '',
-                        maskedId: sec.querySelector('.kfs-linked-token')?.dataset.maskedId || '',
                     };
                 }
             });
@@ -541,9 +539,7 @@
                 const valDob = saved.birthDate || '';
                 const valGender = saved.gender || '';
                 const valId = saved.idNumber || '';
-                const valLinkedToken = saved.linkedToken || '';
                 const valLinkedEmail = saved.linkedEmail || '';
-                const valMaskedId = saved.maskedId || '';
 
                 section.innerHTML = `
                     <div class="kfs-attendee-header">
@@ -556,16 +552,14 @@
                     <div class="kfs-lookup-box" data-lookup-box="${tNum}">
                         <div class="kfs-lookup-head">
                             <span>✉ {{ __('Load from another registered runner email') }}</span>
-                            <small>{{ __('Enter their email to link their saved account in one click (no code needed).') }}</small>
+                            <small>{{ __('Enter their registered email to automatically fill all details below.') }}</small>
                         </div>
                         <div class="kfs-lookup-row">
                             <input type="email" class="kfs-lookup-email" dir="ltr" placeholder="{{ __('Runner registered email') }}" autocomplete="off" value="${escapeHtml(valLinkedEmail)}">
                             <button type="button" class="kfs-lookup-send-btn">{{ __('Load runner') }}</button>
-                            <button type="button" class="kfs-lookup-unlink-btn kfs-ticket-remove-btn" hidden>{{ __('Unlink') }}</button>
                         </div>
                         <div class="kfs-lookup-msg" hidden></div>
                     </div>
-                    <input type="hidden" name="runners[${idx + 1}][linkedRunnerToken]" class="kfs-linked-token" id="input-linkedToken-${tNum}" value="${escapeHtml(valLinkedToken)}" data-masked-id="${escapeHtml(valMaskedId)}">
                     <div class="form-grid two-col">
                         <label>{{ __('First name') }} <b>*</b>
                             <div class="kfs-field-wrap">
@@ -621,9 +615,9 @@
                             </span>
                         </label>
                     </div>
-                    <input type="hidden" name="runners[${idx + 1}][race]" value="${t.race}">
-                    <input type="hidden" name="runners[${idx + 1}][kit]" value="${t.kit}">
-                    <input type="hidden" name="runners[${idx + 1}][shirtSize]" value="${t.shirtSize || ''}">
+                    <input type="hidden" name="runners[${idx + 1}][race]" id="input-race-${tNum}" value="${t.race}">
+                    <input type="hidden" name="runners[${idx + 1}][kit]" id="input-kit-${tNum}" value="${t.kit}">
+                    <input type="hidden" name="runners[${idx + 1}][shirtSize]" id="input-shirtSize-${tNum}" value="${t.shirtSize || ''}">
                 `;
                 extraAttendeesContainer.appendChild(section);
 
@@ -641,13 +635,11 @@
                 if (gen) { gen.addEventListener('change', () => checkField(gen, !!gen.value)); }
                 if (idn) { idn.addEventListener('input', () => checkField(idn, idn.value.trim().length >= 4)); idn.addEventListener('blur', () => checkField(idn, idn.value.trim().length >= 4)); }
 
-                // Bind instant 1-click lookup for registered runner email (no verification code)
+                // Bind instant 1-click lookup for registered runner email (fills & sends all visible fields)
                 const lookupBox = section.querySelector('.kfs-lookup-box');
                 if (lookupBox) {
                     const emailInput = lookupBox.querySelector('.kfs-lookup-email');
                     const loadBtn = lookupBox.querySelector('.kfs-lookup-send-btn');
-                    const unlinkBtn = lookupBox.querySelector('.kfs-lookup-unlink-btn');
-                    const tokenInput = section.querySelector('.kfs-linked-token');
                     const msgBox = lookupBox.querySelector('.kfs-lookup-msg');
                     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
@@ -656,44 +648,6 @@
                         msgBox.textContent = text;
                         msgBox.className = 'kfs-lookup-msg ' + (ok ? 'is-ok' : 'is-err');
                     };
-
-                    const setLinkedState = (linked, maskedId = '') => {
-                        if (unlinkBtn) unlinkBtn.hidden = !linked;
-                        if (tokenInput) tokenInput.dataset.maskedId = linked ? maskedId : '';
-                        section.querySelectorAll('[data-sensitive-field="1"]').forEach(lbl => {
-                            lbl.hidden = linked;
-                        });
-                        [dob, gen, idn].forEach(el => {
-                            if (!el) return;
-                            // Clear any prior red/green validation error classes immediately
-                            el.classList.remove('is-valid', 'is-invalid');
-                            el.closest('.kfs-field-wrap')?.classList.remove('is-valid', 'is-invalid');
-                            if (linked) {
-                                el.dataset.wasRequired = el.required ? '1' : '0';
-                                el.required = false;
-                                el.disabled = true;
-                                el.value = '';
-                                if (el === idn && maskedId) el.placeholder = maskedId;
-                            } else {
-                                el.disabled = false;
-                                if (el.dataset.wasRequired === '1') el.required = true;
-                                if (el === idn) el.placeholder = @json(__('ID / Passport number'));
-                            }
-                        });
-                        if (fn) { fn.readOnly = linked; if (linked && fn.value.trim()) checkField(fn, true); }
-                        if (ln) { ln.readOnly = linked; if (linked && ln.value.trim()) checkField(ln, true); }
-                    };
-
-                    if (valLinkedToken) {
-                        setLinkedState(true, valMaskedId);
-                        setMsg(@json(__('Runner account linked! Private ID & date of birth will be applied securely on submit.')) + (valMaskedId ? ` (${valMaskedId})` : ''), true);
-                    }
-
-                    unlinkBtn?.addEventListener('click', () => {
-                        if (tokenInput) tokenInput.value = '';
-                        setLinkedState(false);
-                        msgBox.hidden = true;
-                    });
 
                     loadBtn?.addEventListener('click', async () => {
                         const email = (emailInput?.value || '').trim();
@@ -714,15 +668,14 @@
                             });
                             const data = await res.json();
                             if (!res.ok || !data.found || !data.runner) {
-                                if (tokenInput) tokenInput.value = '';
-                                setLinkedState(false);
                                 setMsg(data.message || @json(__('No registered runner account found for this email. You can enter details manually below.')), false);
                             } else {
                                 if (fn && data.runner.firstName) { fn.value = data.runner.firstName; checkField(fn, true); }
                                 if (ln && data.runner.lastName) { ln.value = data.runner.lastName; checkField(ln, true); }
-                                if (tokenInput) tokenInput.value = data.runner.linkedToken || '';
-                                setLinkedState(true, data.runner.maskedIdNumber || '');
-                                setMsg((data.message || @json(__('Runner account linked!'))) + (data.runner.maskedIdNumber ? ` (${data.runner.maskedIdNumber})` : ''), true);
+                                if (dob && data.runner.birthDate) { dob.value = data.runner.birthDate; checkField(dob, true); }
+                                if (gen && data.runner.gender) { gen.value = data.runner.gender; checkField(gen, true); }
+                                if (idn && data.runner.idNumber) { idn.value = data.runner.idNumber; checkField(idn, true); }
+                                setMsg(data.message || @json(__('Runner details loaded successfully.')), true);
                             }
                         } catch {
                             setMsg(@json(__('Network error. Please try again.')), false);
@@ -765,9 +718,11 @@
         document.querySelectorAll('.kfs-ticket-size-select').forEach(sel => {
             sel.addEventListener('change', e => {
                 const tid = Number(sel.dataset.ticketId);
-                const t = tickets.find(item => item.id === tid);
-                if (t) {
-                    t.shirtSize = sel.value;
+                const idx = tickets.findIndex(item => item.id === tid);
+                if (idx !== -1) {
+                    tickets[idx].shirtSize = sel.value;
+                    const hiddenSize = document.getElementById(`input-shirtSize-${idx + 1}`);
+                    if (hiddenSize) hiddenSize.value = sel.value;
                     render();
                 }
             });
@@ -964,25 +919,15 @@
                 );
             }
 
-            const isLinkedRunner = i > 0 && !!(document.getElementById(`input-linkedToken-${i + 1}`)?.value);
-            if (!isLinkedRunner) {
-                runnerFields.push(
-                    { id: `input-birthDate${pfx}`, valid: el => {
-                        if (!el || !el.value) return !requiredRunnerFields.includes('birthDate');
-                        const d = new Date(el.value);
-                        return !isNaN(d.getTime()) && d < new Date();
-                    }},
-                    { id: `input-gender${pfx}`, valid: el => el && (!!el.value || !requiredRunnerFields.includes('gender')) },
-                    { id: `input-idNumber${pfx}`, valid: el => el && (el.value.trim().length >= 4 || (!el.value.trim() && !requiredRunnerFields.includes('idNumber'))) }
-                );
-            } else {
-                // Ensure no stale red error styling remains on hidden/linked sensitive fields
-                ['birthDate', 'gender', 'idNumber'].forEach(f => {
-                    const el = document.getElementById(`input-${f}${pfx}`);
-                    el?.classList.remove('is-invalid', 'is-valid');
-                    el?.closest('.kfs-field-wrap')?.classList.remove('is-invalid', 'is-valid');
-                });
-            }
+            runnerFields.push(
+                { id: `input-birthDate${pfx}`, valid: el => {
+                    if (!el || !el.value) return !requiredRunnerFields.includes('birthDate');
+                    const d = new Date(el.value);
+                    return !isNaN(d.getTime()) && d < new Date();
+                }},
+                { id: `input-gender${pfx}`, valid: el => el && (!!el.value || !requiredRunnerFields.includes('gender')) },
+                { id: `input-idNumber${pfx}`, valid: el => el && (el.value.trim().length >= 4 || (!el.value.trim() && !requiredRunnerFields.includes('idNumber'))) }
+            );
 
             for (const item of runnerFields) {
                 const el = document.getElementById(item.id);
@@ -1274,9 +1219,18 @@
             teamSelect.disabled = true;
         }
 
-        // If multiple tickets, ensure runner[0] & buyer inputs are populated
+        // If multiple tickets, ensure runner[0] & buyer inputs are populated and all extra tickets' hidden race/kit/shirtSize are synced
         let hiddenContainer = document.getElementById('hidden-runner-0-inputs');
         if (tickets.length > 1) {
+            tickets.slice(1).forEach((t, idx) => {
+                const tNum = idx + 2;
+                const rEl = document.getElementById(`input-race-${tNum}`);
+                const kEl = document.getElementById(`input-kit-${tNum}`);
+                const sEl = document.getElementById(`input-shirtSize-${tNum}`);
+                if (rEl) rEl.value = t.race || '';
+                if (kEl) kEl.value = t.kit || '';
+                if (sEl) sEl.value = t.shirtSize || '';
+            });
             if (!hiddenContainer) {
                 hiddenContainer = document.createElement('div');
                 hiddenContainer.id = 'hidden-runner-0-inputs';

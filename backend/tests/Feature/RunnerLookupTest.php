@@ -16,9 +16,9 @@ class RunnerLookupTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_direct_lookup_links_account_without_otp_and_never_exposes_raw_pii(): void
+    public function test_direct_lookup_prefills_all_visible_fields_without_otp(): void
     {
-        $runner = RunnerAccount::create([
+        RunnerAccount::create([
             'email' => 'friend@example.com',
             'email_verified_at' => now(),
             'first_name' => 'Youssef',
@@ -34,20 +34,17 @@ class RunnerLookupTest extends TestCase
             ->assertOk()
             ->assertJson(['found' => false]);
 
-        // Existing email returns safe display data + opaque encrypted linkedToken (NO raw ID / DOB / phone!)
-        $res = $this->postJson(route('runner.lookup.direct'), ['email' => 'friend@example.com'])
+        // Existing email returns all visible form fields
+        $this->postJson(route('runner.lookup.direct'), ['email' => 'friend@example.com'])
             ->assertOk()
             ->assertJsonPath('found', true)
             ->assertJsonPath('runner.firstName', 'Youssef')
             ->assertJsonPath('runner.lastName', 'Kamal')
-            ->assertJsonMissingPath('runner.idNumber')
-            ->assertJsonMissingPath('runner.birthDate')
-            ->assertJsonMissingPath('runner.phone');
+            ->assertJsonPath('runner.birthDate', '1994-06-15')
+            ->assertJsonPath('runner.gender', 'male')
+            ->assertJsonPath('runner.idNumber', '29406151234567');
 
-        $token = $res->json('runner.linkedToken');
-        $this->assertNotEmpty($token);
-
-        // Submit group registration using linkedRunnerToken for Runner #2 on a free open event
+        // Submit group registration with the filled fields + shirtSize on Runner #2
         $event = Event::create([
             'title' => 'Free Group Test',
             'slug' => 'free-group-test',
@@ -66,9 +63,9 @@ class RunnerLookupTest extends TestCase
         ]);
         RaceKitPrice::create([
             'race_id' => $race->id,
-            'kit_type' => 'basic',
-            'label' => 'Basic Kit',
-            'requires_shirt' => false,
+            'kit_type' => 'full',
+            'label' => 'Full Kit',
+            'requires_shirt' => true,
             'price' => 0,
             'currency' => 'EGP',
             'is_active' => true,
@@ -91,12 +88,18 @@ class RunnerLookupTest extends TestCase
                     'gender' => 'male',
                     'idNumber' => '29201011234567',
                     'race' => $race->slug,
-                    'kit' => 'basic',
+                    'kit' => 'full',
+                    'shirtSize' => 'M',
                 ],
                 [
-                    'linkedRunnerToken' => $token,
+                    'firstName' => 'Youssef',
+                    'lastName' => 'Kamal',
+                    'birthDate' => '1994-06-15',
+                    'gender' => 'male',
+                    'idNumber' => '29406151234567',
                     'race' => $race->slug,
-                    'kit' => 'basic',
+                    'kit' => 'full',
+                    'shirtSize' => 'L',
                 ],
             ],
         ])->assertCreated();
@@ -106,6 +109,7 @@ class RunnerLookupTest extends TestCase
         $this->assertSame('29406151234567', $saved->decryptedIdNumber());
         $this->assertSame('1994-06-15', $saved->birth_date->toDateString());
         $this->assertSame('male', $saved->gender);
+        $this->assertSame('L', $saved->shirt_size);
     }
 
     public function test_lookup_prevents_enumeration_and_requires_consent_code(): void

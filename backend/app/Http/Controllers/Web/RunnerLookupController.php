@@ -23,9 +23,8 @@ class RunnerLookupController
     private const RESEND_COOLDOWN_SECONDS = 60;
 
     /**
-     * Instant 1-click lookup by registered runner email (no verification code needed).
-     * Never exposes raw National ID/Passport, DOB, or phone to the browser — instead returns
-     * an encrypted short-lived token resolved strictly server-side on submission.
+     * Direct 1-click lookup by registered runner email (no verification code).
+     * Returns profile fields so the runner form can prefill and submit all visible inputs.
      */
     public function directLookup(Request $request): JsonResponse
     {
@@ -58,21 +57,19 @@ class RunnerLookupController
             ])->header('Cache-Control', 'private, no-store');
         }
 
-        $linkedToken = Crypt::encryptString(json_encode([
-            'runner_id' => $runner->id,
-            'exp' => now()->addMinutes(45)->timestamp,
-            'purpose' => 'group_runner_link',
-        ], JSON_THROW_ON_ERROR));
-
         return response()->json([
             'found' => true,
             'runner' => [
                 'firstName' => $runner->first_name,
                 'lastName' => $runner->last_name,
-                'maskedIdNumber' => $runner->maskedIdNumber(),
-                'linkedToken' => $linkedToken,
+                'email' => $runner->email,
+                'phone' => $runner->phone,
+                'birthDate' => $runner->birth_date?->toDateString(),
+                'gender' => $runner->gender,
+                'idNumber' => $runner->savedIdNumber(),
+                'teamName' => $runner->team_name,
             ],
-            'message' => __('Runner account linked! Private ID & date of birth will be applied securely on submit.'),
+            'message' => __('Runner details loaded successfully.'),
         ])->header('Cache-Control', 'private, no-store');
     }
 
