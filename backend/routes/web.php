@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\PublicEventController;
 use App\Http\Controllers\Web\PublicSiteMediaController;
 use App\Http\Controllers\Web\PublicSiteController;
 use App\Http\Controllers\Web\RunnerAccountController;
+use App\Http\Controllers\Web\RunnerLookupController;
 use App\Http\Controllers\Web\BusBookingController;
 use App\Http\Controllers\Web\AdminBusBookingController;
 use App\Http\Controllers\Web\ShopController;
@@ -59,6 +60,8 @@ Route::prefix('runner')->name('runner.')->group(function () {
     Route::patch('/account/profile', [RunnerAccountController::class, 'updateProfile'])->name('profile.update');
     Route::put('/account/password', [RunnerAccountController::class, 'setPassword'])->middleware('throttle:10,1')->name('password.set');
     Route::post('/account/identity-correction', [RunnerAccountController::class, 'requestIdentityCorrection'])->middleware('throttle:6,1')->name('identity-correction.store');
+    Route::post('/lookup/send-code', [RunnerLookupController::class, 'sendCode'])->middleware('throttle:20,1')->name('lookup.send-code');
+    Route::post('/lookup/verify', [RunnerLookupController::class, 'verifyCode'])->middleware('throttle:30,1')->name('lookup.verify');
     Route::get('/account/registration-details', [RunnerAccountController::class, 'registrationDetails'])->name('registration-details');
     Route::post('/sign-out', [RunnerAccountController::class, 'logout'])->name('logout');
 });

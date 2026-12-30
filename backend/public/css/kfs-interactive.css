@@ -868,3 +868,114 @@ body {
 .kfs-order-item-row b {
     color: #064b3e;
 }
+
+.kfs-lookup-box {
+    background: #f4f8f5;
+    border: 1px dashed #b9d3c4;
+    border-radius: 9px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+}
+
+.kfs-lookup-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 10px;
+}
+
+.kfs-lookup-head span {
+    font-size: 11px;
+    font-weight: 800;
+    color: #064b3e;
+}
+
+.kfs-lookup-head small {
+    font-size: 10px;
+    color: #617371;
+}
+
+.kfs-lookup-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.kfs-lookup-row input {
+    flex: 1;
+    min-width: 170px;
+    height: 36px;
+    border: 1px solid #c9d8d0;
+    border-radius: 6px;
+    padding: 0 10px;
+    font-size: 12px;
+    background: #fff;
+    color: #092b2b;
+}
+
+.kfs-lookup-send-btn,
+.kfs-lookup-verify-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: none;
+    background: #064b3e;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.kfs-lookup-verify-btn {
+    background: #b81420;
+}
+
+.kfs-lookup-send-btn:disabled,
+.kfs-lookup-verify-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.kfs-lookup-msg {
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.kfs-lookup-msg.is-ok {
+    color: #166534;
+}
+
+.kfs-lookup-msg.is-err {
+    color: #b81420;
+}
+
+html.dark .kfs-lookup-box {
+    background: #16241f !important;
+    border-color: #2b453a !important;
+}
+
+html.dark .kfs-lookup-head span {
+    color: #10b981 !important;
+}
+
+html.dark .kfs-lookup-head small {
+    color: #94aba0 !important;
+}
+
+html.dark .kfs-lookup-row input {
+    background: #0f1a16 !important;
+    border-color: #273f35 !important;
+    color: #f1f6f3 !important;
+}
+
+html.dark .kfs-lookup-msg.is-ok {
+    color: #6ee7b7 !important;
+}
+
+html.dark .kfs-lookup-msg.is-err {
+    color: #ff6b74 !important;
+}

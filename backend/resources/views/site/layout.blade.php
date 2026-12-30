@@ -36,7 +36,7 @@
     <link rel="stylesheet" href="{{ asset('css/kfs-public.css') }}">
     <link rel="stylesheet" href="{{ asset('css/kfs-payment.css') }}?v=20261102-fawry-1">
     <link rel="stylesheet" href="{{ asset('css/kfs-blade.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/kfs-interactive.css') }}?v=20261027-mobile-1">
+    <link rel="stylesheet" href="{{ asset('css/kfs-interactive.css') }}?v=20261230-lookup-1">
     <link rel="stylesheet" href="{{ asset('css/kfs-hero-video.css') }}">
     <link rel="stylesheet" href="{{ asset('css/kfs-brand.css') }}">
     <link rel="stylesheet" href="{{ asset('css/kfs-dark-mode.css') }}?v=20261028-3">

@@ -547,6 +547,21 @@
                             <button type="button" class="kfs-ticket-remove-btn" data-remove-ticket="${t.id}" title="{{ __('Remove ticket') }}">✕ {{ __('Remove ticket') }}</button>
                         </div>
                     </div>
+                    <div class="kfs-lookup-box" data-lookup-box="${tNum}">
+                        <div class="kfs-lookup-head">
+                            <span>✉ {{ __('Load from another registered runner email') }}</span>
+                            <small>{{ __('We send a confirmation code to their email to protect their data.') }}</small>
+                        </div>
+                        <div class="kfs-lookup-row">
+                            <input type="email" class="kfs-lookup-email" dir="ltr" placeholder="{{ __('Runner registered email') }}" autocomplete="off">
+                            <button type="button" class="kfs-lookup-send-btn">{{ __('Send code') }}</button>
+                        </div>
+                        <div class="kfs-lookup-row kfs-lookup-verify-row" hidden>
+                            <input type="text" class="kfs-lookup-code" dir="ltr" inputmode="numeric" maxlength="6" placeholder="{{ __('6-digit code') }}" autocomplete="one-time-code">
+                            <button type="button" class="kfs-lookup-verify-btn">{{ __('Verify & fill') }}</button>
+                        </div>
+                        <div class="kfs-lookup-msg" hidden></div>
+                    </div>
                     <div class="form-grid two-col">
                         <label>{{ __('First name') }} <b>*</b>
                             <div class="kfs-field-wrap">
@@ -621,6 +636,94 @@
                 if (dob) { dob.addEventListener('change', () => checkField(dob, !!dob.value && new Date(dob.value) < new Date())); }
                 if (gen) { gen.addEventListener('change', () => checkField(gen, !!gen.value)); }
                 if (idn) { idn.addEventListener('input', () => checkField(idn, idn.value.trim().length >= 4)); idn.addEventListener('blur', () => checkField(idn, idn.value.trim().length >= 4)); }
+
+                // Bind consent-code lookup for registered runner email
+                const lookupBox = section.querySelector('.kfs-lookup-box');
+                if (lookupBox) {
+                    const emailInput = lookupBox.querySelector('.kfs-lookup-email');
+                    const sendBtn = lookupBox.querySelector('.kfs-lookup-send-btn');
+                    const verifyRow = lookupBox.querySelector('.kfs-lookup-verify-row');
+                    const codeInput = lookupBox.querySelector('.kfs-lookup-code');
+                    const verifyBtn = lookupBox.querySelector('.kfs-lookup-verify-btn');
+                    const msgBox = lookupBox.querySelector('.kfs-lookup-msg');
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+                    const setMsg = (text, ok = true) => {
+                        msgBox.hidden = false;
+                        msgBox.textContent = text;
+                        msgBox.className = 'kfs-lookup-msg ' + (ok ? 'is-ok' : 'is-err');
+                    };
+
+                    sendBtn?.addEventListener('click', async () => {
+                        const email = (emailInput?.value || '').trim();
+                        if (!email || !email.includes('@')) {
+                            setMsg(@json(__('Enter a valid email address.')), false);
+                            return;
+                        }
+                        sendBtn.disabled = true;
+                        try {
+                            const res = await fetch(@json(route('runner.lookup.send-code')), {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': csrf,
+                                },
+                                body: JSON.stringify({ email }),
+                            });
+                            const data = await res.json();
+                            if (!res.ok) {
+                                setMsg(data.message || @json(__('Could not send confirmation code.')), false);
+                            } else {
+                                setMsg(data.message, true);
+                                verifyRow.hidden = false;
+                                codeInput?.focus();
+                            }
+                        } catch {
+                            setMsg(@json(__('Network error. Please try again.')), false);
+                        } finally {
+                            sendBtn.disabled = false;
+                        }
+                    });
+
+                    verifyBtn?.addEventListener('click', async () => {
+                        const email = (emailInput?.value || '').trim();
+                        const code = (codeInput?.value || '').trim();
+                        if (!email || code.length < 6) {
+                            setMsg(@json(__('Enter the 6-digit code sent to that email.')), false);
+                            return;
+                        }
+                        verifyBtn.disabled = true;
+                        try {
+                            const res = await fetch(@json(route('runner.lookup.verify')), {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': csrf,
+                                },
+                                body: JSON.stringify({ email, code }),
+                            });
+                            const data = await res.json();
+                            if (!res.ok || !data.runner) {
+                                setMsg(data.message || @json(__('Invalid or expired code.')), false);
+                            } else {
+                                if (fn && data.runner.firstName) { fn.value = data.runner.firstName; checkField(fn, true); }
+                                if (ln && data.runner.lastName) { ln.value = data.runner.lastName; checkField(ln, true); }
+                                if (dob && data.runner.birthDate) { dob.value = data.runner.birthDate; checkField(dob, true); }
+                                if (gen && data.runner.gender) { gen.value = data.runner.gender; checkField(gen, true); }
+                                if (idn && data.runner.idNumber) { idn.value = data.runner.idNumber; checkField(idn, true); }
+                                verifyRow.hidden = true;
+                                codeInput.value = '';
+                                setMsg(data.message || @json(__('Runner details loaded successfully.')), true);
+                            }
+                        } catch {
+                            setMsg(@json(__('Network error. Please try again.')), false);
+                        } finally {
+                            verifyBtn.disabled = false;
+                        }
+                    });
+                }
             });
         }
 
