@@ -108,6 +108,12 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+        'runners' => [
+            'provider' => 'runner_accounts',
+            'table' => 'runner_password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
     ],
 
     /*

@@ -4,16 +4,25 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/kfs-runner.css') }}">
+    <style>
+        .runner-auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid #dce5e1; padding-bottom: 10px; }
+        .runner-auth-tab { flex: 1; padding: 9px 12px; border: 1px solid #dce5e1; border-radius: 8px; background: #f4f7f5; color: #203d39; font-weight: 700; font-size: 13px; cursor: pointer; text-align: center; }
+        .runner-auth-tab.is-active { background: #064b3e; color: #fff; border-color: #064b3e; }
+        html.dark .runner-auth-tab { background: #182823; color: #dce7e1; border-color: #273f35; }
+        html.dark .runner-auth-tab.is-active { background: #10b981; color: #062119; border-color: #10b981; }
+    </style>
 @endpush
 
 @section('content')
     @php
-        $signInUrl = route('runner.login', array_filter([
+        $contextParams = array_filter([
             'event' => $eventSlug,
             'race' => $raceSlug,
             'kit' => $kit,
             'return' => $returnToRegistration ? 'registration' : null,
-        ]));
+        ]);
+        $signInUrl = route('runner.login', $contextParams);
+        $activeMode = request('mode') === 'otp' ? 'otp' : 'password';
     @endphp
 
     <main class="runner-page runner-page--auth">
@@ -30,8 +39,8 @@
                         {{ __('The code expires after 10 minutes.') }}
                     </p>
                 @else
-                    <h1 id="runner-auth-title" class="runner-title">{{ __('Sign in or create an account') }}</h1>
-                    <p class="runner-description">{{ __('Enter your email and we’ll send you a code to sign in.') }}</p>
+                    <h1 id="runner-auth-title" class="runner-title">{{ __('Log in to your runner account') }}</h1>
+                    <p class="runner-description">{{ __('Sign in with your password or request a one-time email code.') }}</p>
                 @endif
 
                 @include('site.runner.messages')
@@ -60,7 +69,40 @@
                         </form>
                     </div>
                 @else
-                    <form class="runner-form" action="{{ route('runner.code.send') }}" method="POST">
+                    <div class="runner-auth-tabs" role="tablist" aria-label="{{ __('Sign in method') }}">
+                        <button type="button" class="runner-auth-tab {{ $activeMode === 'password' ? 'is-active' : '' }}" data-auth-tab="password" role="tab" aria-selected="{{ $activeMode === 'password' ? 'true' : 'false' }}">
+                            {{ __('Password') }}
+                        </button>
+                        <button type="button" class="runner-auth-tab {{ $activeMode === 'otp' ? 'is-active' : '' }}" data-auth-tab="otp" role="tab" aria-selected="{{ $activeMode === 'otp' ? 'true' : 'false' }}">
+                            {{ __('Email code (OTP)') }}
+                        </button>
+                    </div>
+
+                    <form class="runner-form" data-auth-panel="password" action="{{ route('runner.login.password') }}" method="POST" @if ($activeMode !== 'password') hidden @endif>
+                        @csrf
+                        @include('site.runner.flow-fields')
+                        <div class="runner-field">
+                            <label for="runner-login-email">{{ __('Email address') }}</label>
+                            <input id="runner-login-email" name="email" type="email" dir="ltr" value="{{ old('email') }}"
+                                autocomplete="email" maxlength="190" spellcheck="false"
+                                @if ($errors->has('email')) aria-invalid="true" @endif required>
+                        </div>
+                        <div class="runner-field">
+                            <label for="runner-login-password">{{ __('Password') }}</label>
+                            <input id="runner-login-password" name="password" type="password" dir="ltr"
+                                autocomplete="current-password" required>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+                            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                                <input type="checkbox" name="remember" value="1">
+                                <span>{{ __('Remember me') }}</span>
+                            </label>
+                            <a class="runner-text-link" href="{{ route('runner.password.request', $contextParams) }}">{{ __('Forgot password?') }}</a>
+                        </div>
+                        <button class="runner-button" type="submit">{{ __('Log in') }}</button>
+                    </form>
+
+                    <form class="runner-form" data-auth-panel="otp" action="{{ route('runner.code.send') }}" method="POST" @if ($activeMode !== 'otp') hidden @endif>
                         @csrf
                         @include('site.runner.flow-fields')
                         <div class="runner-field">
@@ -71,6 +113,10 @@
                         </div>
                         <button class="runner-button" type="submit">{{ __('Send sign-in code') }}</button>
                     </form>
+
+                    <div class="runner-auth-links" style="margin-top:14px;">
+                        <a class="runner-text-link" href="{{ route('runner.signup', $contextParams) }}">{{ __('New runner? Create an account') }}</a>
+                    </div>
                 @endif
 
                 @if ($returnUrl)
@@ -84,12 +130,27 @@
     </main>
 @endsection
 
-@if ($challengeEmail && $resendAt)
-    @push('scripts')
-        <script>
-            (() => {
-                const button = document.querySelector('[data-resend-seconds]');
-                if (!button) return;
+@push('scripts')
+    <script>
+        (() => {
+            const tabs = document.querySelectorAll('[data-auth-tab]');
+            const panels = document.querySelectorAll('[data-auth-panel]');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const target = tab.dataset.authTab;
+                    tabs.forEach(t => {
+                        const active = t === tab;
+                        t.classList.toggle('is-active', active);
+                        t.setAttribute('aria-selected', String(active));
+                    });
+                    panels.forEach(p => {
+                        p.hidden = p.dataset.authPanel !== target;
+                    });
+                });
+            });
+
+            const button = document.querySelector('[data-resend-seconds]');
+            if (button) {
                 const label = button.textContent.trim();
                 const readyAt = performance.now() + Number(button.dataset.resendSeconds) * 1000;
                 function updateResend() {
@@ -101,7 +162,7 @@
                     if (seconds > 0) window.setTimeout(updateResend, 1000);
                 }
                 updateResend();
-            })();
-        </script>
-    @endpush
-@endif
+            }
+        })();
+    </script>
+@endpush
