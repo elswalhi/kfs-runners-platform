@@ -382,12 +382,45 @@ class PublicRegistrationController extends Controller
             $request->merge(['buyerPhone' => $request->input('phone', $request->input('runners.0.phone'))]);
         }
 
+        // Resolve any encrypted linkedRunnerToken entries server-side before validation
+        // so sensitive identity fields (ID, DOB, gender) never need to reach the browser.
+        $rawRunners = $request->input('runners', []);
+        if (is_array($rawRunners)) {
+            foreach ($rawRunners as $idx => $entry) {
+                $token = $entry['linkedRunnerToken'] ?? null;
+                if (! is_string($token) || $token === '') {
+                    continue;
+                }
+                try {
+                    $payload = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+                    if (($payload['purpose'] ?? null) !== 'group_runner_link' || now()->timestamp > (int) ($payload['exp'] ?? 0)) {
+                        return response()->json(['message' => 'Linked runner session expired. Please look up runner #' . ($idx + 1) . ' again.'], 422);
+                    }
+                    $linkedAccount = \App\Models\RunnerAccount::find($payload['runner_id'] ?? null);
+                    if (! $linkedAccount || ! $linkedAccount->hasCompleteProfile()) {
+                        return response()->json(['message' => 'Linked runner account for runner #' . ($idx + 1) . ' is unavailable.'], 422);
+                    }
+                    $rawRunners[$idx]['firstName'] = $linkedAccount->first_name;
+                    $rawRunners[$idx]['lastName'] = $linkedAccount->last_name;
+                    $rawRunners[$idx]['email'] = $linkedAccount->email;
+                    $rawRunners[$idx]['phone'] = $linkedAccount->phone;
+                    $rawRunners[$idx]['birthDate'] = $linkedAccount->birth_date?->toDateString();
+                    $rawRunners[$idx]['gender'] = $linkedAccount->gender;
+                    $rawRunners[$idx]['idNumber'] = $linkedAccount->savedIdNumber();
+                } catch (\Throwable) {
+                    return response()->json(['message' => 'Invalid linked runner token for runner #' . ($idx + 1) . '.'], 422);
+                }
+            }
+            $request->merge(['runners' => $rawRunners]);
+        }
+
         $validated = $request->validate([
             'buyerFirstName' => ['required', 'string', 'max:100'],
             'buyerLastName' => ['required', 'string', 'max:100'],
             'buyerEmail' => ['required', 'email', 'max:190'],
             'buyerPhone' => ['required', 'string', 'max:32'],
             'runners' => ['required', 'array', 'min:2', 'max:20'],
+            'runners.*.linkedRunnerToken' => ['nullable', 'string', 'max:2048'],
             'runners.*.firstName' => ['required', 'string', 'max:100'],
             'runners.*.lastName' => ['required', 'string', 'max:100'],
             'runners.*.email' => ['nullable', 'email', 'max:190'],

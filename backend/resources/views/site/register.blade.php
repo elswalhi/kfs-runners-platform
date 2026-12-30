@@ -550,18 +550,16 @@
                     <div class="kfs-lookup-box" data-lookup-box="${tNum}">
                         <div class="kfs-lookup-head">
                             <span>✉ {{ __('Load from another registered runner email') }}</span>
-                            <small>{{ __('We send a confirmation code to their email to protect their data.') }}</small>
+                            <small>{{ __('Enter their email to link their saved account in one click (no code needed).') }}</small>
                         </div>
                         <div class="kfs-lookup-row">
                             <input type="email" class="kfs-lookup-email" dir="ltr" placeholder="{{ __('Runner registered email') }}" autocomplete="off">
-                            <button type="button" class="kfs-lookup-send-btn">{{ __('Send code') }}</button>
-                        </div>
-                        <div class="kfs-lookup-row kfs-lookup-verify-row" hidden>
-                            <input type="text" class="kfs-lookup-code" dir="ltr" inputmode="numeric" maxlength="6" placeholder="{{ __('6-digit code') }}" autocomplete="one-time-code">
-                            <button type="button" class="kfs-lookup-verify-btn">{{ __('Verify & fill') }}</button>
+                            <button type="button" class="kfs-lookup-send-btn">{{ __('Load runner') }}</button>
+                            <button type="button" class="kfs-lookup-unlink-btn kfs-ticket-remove-btn" hidden>{{ __('Unlink') }}</button>
                         </div>
                         <div class="kfs-lookup-msg" hidden></div>
                     </div>
+                    <input type="hidden" name="runners[${idx + 1}][linkedRunnerToken]" class="kfs-linked-token" id="input-linkedToken-${tNum}" value="">
                     <div class="form-grid two-col">
                         <label>{{ __('First name') }} <b>*</b>
                             <div class="kfs-field-wrap">
@@ -637,14 +635,13 @@
                 if (gen) { gen.addEventListener('change', () => checkField(gen, !!gen.value)); }
                 if (idn) { idn.addEventListener('input', () => checkField(idn, idn.value.trim().length >= 4)); idn.addEventListener('blur', () => checkField(idn, idn.value.trim().length >= 4)); }
 
-                // Bind consent-code lookup for registered runner email
+                // Bind instant 1-click lookup for registered runner email (no verification code)
                 const lookupBox = section.querySelector('.kfs-lookup-box');
                 if (lookupBox) {
                     const emailInput = lookupBox.querySelector('.kfs-lookup-email');
-                    const sendBtn = lookupBox.querySelector('.kfs-lookup-send-btn');
-                    const verifyRow = lookupBox.querySelector('.kfs-lookup-verify-row');
-                    const codeInput = lookupBox.querySelector('.kfs-lookup-code');
-                    const verifyBtn = lookupBox.querySelector('.kfs-lookup-verify-btn');
+                    const loadBtn = lookupBox.querySelector('.kfs-lookup-send-btn');
+                    const unlinkBtn = lookupBox.querySelector('.kfs-lookup-unlink-btn');
+                    const tokenInput = section.querySelector('.kfs-linked-token');
                     const msgBox = lookupBox.querySelector('.kfs-lookup-msg');
                     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
@@ -654,15 +651,41 @@
                         msgBox.className = 'kfs-lookup-msg ' + (ok ? 'is-ok' : 'is-err');
                     };
 
-                    sendBtn?.addEventListener('click', async () => {
+                    const setLinkedState = (linked, maskedId = '') => {
+                        if (unlinkBtn) unlinkBtn.hidden = !linked;
+                        [dob, gen, idn].forEach(el => {
+                            if (!el) return;
+                            if (linked) {
+                                el.dataset.wasRequired = el.required ? '1' : '0';
+                                el.required = false;
+                                el.disabled = true;
+                                el.value = '';
+                                if (el === idn && maskedId) el.placeholder = maskedId;
+                            } else {
+                                el.disabled = false;
+                                if (el.dataset.wasRequired === '1') el.required = true;
+                                if (el === idn) el.placeholder = @json(__('ID / Passport number'));
+                            }
+                        });
+                        if (fn) fn.readOnly = linked;
+                        if (ln) ln.readOnly = linked;
+                    };
+
+                    unlinkBtn?.addEventListener('click', () => {
+                        if (tokenInput) tokenInput.value = '';
+                        setLinkedState(false);
+                        msgBox.hidden = true;
+                    });
+
+                    loadBtn?.addEventListener('click', async () => {
                         const email = (emailInput?.value || '').trim();
                         if (!email || !email.includes('@')) {
                             setMsg(@json(__('Enter a valid email address.')), false);
                             return;
                         }
-                        sendBtn.disabled = true;
+                        loadBtn.disabled = true;
                         try {
-                            const res = await fetch(@json(route('runner.lookup.send-code')), {
+                            const res = await fetch(@json(route('runner.lookup.direct')), {
                                 method: 'POST',
                                 headers: {
                                     'Content-Type': 'application/json',
@@ -672,55 +695,21 @@
                                 body: JSON.stringify({ email }),
                             });
                             const data = await res.json();
-                            if (!res.ok) {
-                                setMsg(data.message || @json(__('Could not send confirmation code.')), false);
-                            } else {
-                                setMsg(data.message, true);
-                                verifyRow.hidden = false;
-                                codeInput?.focus();
-                            }
-                        } catch {
-                            setMsg(@json(__('Network error. Please try again.')), false);
-                        } finally {
-                            sendBtn.disabled = false;
-                        }
-                    });
-
-                    verifyBtn?.addEventListener('click', async () => {
-                        const email = (emailInput?.value || '').trim();
-                        const code = (codeInput?.value || '').trim();
-                        if (!email || code.length < 6) {
-                            setMsg(@json(__('Enter the 6-digit code sent to that email.')), false);
-                            return;
-                        }
-                        verifyBtn.disabled = true;
-                        try {
-                            const res = await fetch(@json(route('runner.lookup.verify')), {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'Accept': 'application/json',
-                                    'X-CSRF-TOKEN': csrf,
-                                },
-                                body: JSON.stringify({ email, code }),
-                            });
-                            const data = await res.json();
-                            if (!res.ok || !data.runner) {
-                                setMsg(data.message || @json(__('Invalid or expired code.')), false);
+                            if (!res.ok || !data.found || !data.runner) {
+                                if (tokenInput) tokenInput.value = '';
+                                setLinkedState(false);
+                                setMsg(data.message || @json(__('No registered runner account found for this email. You can enter details manually below.')), false);
                             } else {
                                 if (fn && data.runner.firstName) { fn.value = data.runner.firstName; checkField(fn, true); }
                                 if (ln && data.runner.lastName) { ln.value = data.runner.lastName; checkField(ln, true); }
-                                if (dob && data.runner.birthDate) { dob.value = data.runner.birthDate; checkField(dob, true); }
-                                if (gen && data.runner.gender) { gen.value = data.runner.gender; checkField(gen, true); }
-                                if (idn && data.runner.idNumber) { idn.value = data.runner.idNumber; checkField(idn, true); }
-                                verifyRow.hidden = true;
-                                codeInput.value = '';
-                                setMsg(data.message || @json(__('Runner details loaded successfully.')), true);
+                                if (tokenInput) tokenInput.value = data.runner.linkedToken || '';
+                                setLinkedState(true, data.runner.maskedIdNumber || '');
+                                setMsg((data.message || @json(__('Runner account linked!'))) + (data.runner.maskedIdNumber ? ` (${data.runner.maskedIdNumber})` : ''), true);
                             }
                         } catch {
                             setMsg(@json(__('Network error. Please try again.')), false);
                         } finally {
-                            verifyBtn.disabled = false;
+                            loadBtn.disabled = false;
                         }
                     });
                 }

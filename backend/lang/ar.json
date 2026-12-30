@@ -1010,5 +1010,12 @@
     "Confirm sharing your KFS Runners details": "تأكيد مشاركة بياناتك في KFS Runners",
     "Confirm sharing your runner details": "تأكيد مشاركة بيانات العداء الخاصة بك",
     "Someone is trying to load your saved KFS Runners profile details into a group race registration.": "يحاول شخص ما جلب بيانات ملفك الشخصي المحفوظة في KFS Runners داخل تسجيل سباق جماعي.",
-    "Only share this code with someone you trust to register you.": "لا تشارك هذا الكود إلا مع شخص تثق به لتسجيلك."
+    "Only share this code with someone you trust to register you.": "لا تشارك هذا الكود إلا مع شخص تثق به لتسجيلك.",
+    "Enter their email to link their saved account in one click (no code needed).": "أدخل بريده لربط حسابه المحفوظ بضغطة واحدة (بدون كود تأكيد).",
+    "Load runner": "جلب البيانات",
+    "Unlink": "إلغاء الربط",
+    "No registered runner account found for this email. You can enter details manually below.": "لا يوجد حساب عداء مسجّل بهذا البريد. يمكنك إدخال البيانات يدوياً بالأسفل.",
+    "Runner account linked! Private ID & date of birth will be applied securely on submit.": "تم ربط حساب العداء! سيتم تطبيق رقم الهوية وتاريخ الميلاد بشكل آمن عند الإرسال.",
+    "Runner account linked!": "تم ربط حساب العداء!",
+    "Too many lookup attempts. Please try again in a minute.": "محاولات كثيرة جداً. يرجى المحاولة بعد دقيقة."
 }

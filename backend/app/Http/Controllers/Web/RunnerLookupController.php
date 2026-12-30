@@ -22,6 +22,60 @@ class RunnerLookupController
 
     private const RESEND_COOLDOWN_SECONDS = 60;
 
+    /**
+     * Instant 1-click lookup by registered runner email (no verification code needed).
+     * Never exposes raw National ID/Passport, DOB, or phone to the browser — instead returns
+     * an encrypted short-lived token resolved strictly server-side on submission.
+     */
+    public function directLookup(Request $request): JsonResponse
+    {
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
+
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:190'],
+        ]);
+        $email = $validated['email'];
+
+        $ipKey = 'runner-direct-lookup:ip:'.$this->digest('ip', (string) $request->ip());
+        if (RateLimiter::tooManyAttempts($ipKey, 30) || RateLimiter::hit($ipKey, 60) > 30) {
+            return response()->json([
+                'found' => false,
+                'message' => __('Too many lookup attempts. Please try again in a minute.'),
+            ], 429);
+        }
+
+        $runner = RunnerAccount::query()
+            ->where('email', $email)
+            ->whereNotNull('email_verified_at')
+            ->first();
+
+        if (! $runner || ! $runner->hasCompleteProfile()) {
+            return response()->json([
+                'found' => false,
+                'message' => __('No registered runner account found for this email. You can enter details manually below.'),
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        $linkedToken = Crypt::encryptString(json_encode([
+            'runner_id' => $runner->id,
+            'exp' => now()->addMinutes(45)->timestamp,
+            'purpose' => 'group_runner_link',
+        ], JSON_THROW_ON_ERROR));
+
+        return response()->json([
+            'found' => true,
+            'runner' => [
+                'firstName' => $runner->first_name,
+                'lastName' => $runner->last_name,
+                'maskedIdNumber' => $runner->maskedIdNumber(),
+                'linkedToken' => $linkedToken,
+            ],
+            'message' => __('Runner account linked! Private ID & date of birth will be applied securely on submit.'),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function sendCode(Request $request): JsonResponse
     {
         if (is_string($request->input('email'))) {
@@ -58,7 +112,6 @@ class RunnerLookupController
             ->whereNotNull('email_verified_at')
             ->first();
 
-        // Always return the same generic message to prevent email enumeration.
         $genericMessage = __('If a registered runner account exists for that email, a 6-digit confirmation code has been sent.');
 
         if ($runner && $runner->hasCompleteProfile()) {
