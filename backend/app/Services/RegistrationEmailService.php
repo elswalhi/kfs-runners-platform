@@ -68,9 +68,36 @@ class RegistrationEmailService
             return false;
         }
 
+        // Group registrations by each runner's own email so every runner gets their own QR/ticket directly.
+        $byRecipient = $team->registrations->groupBy(function (Registration $registration) use ($team) {
+            $email = strtolower(trim((string) $registration->email));
+
+            return $email !== '' ? $email : strtolower(trim((string) $team->email));
+        });
+
+        // If all runners share one email (e.g., buyer did not specify separate runner emails), send one combined email.
+        if ($byRecipient->count() <= 1 && $byRecipient->first()?->count() > 1) {
+            return $this->deliverGroupSlice($team, $team->email, $team->registrations, $payment, $checkoutUrl);
+        }
+
+        $anySent = false;
+        foreach ($byRecipient as $recipientEmail => $groupRegistrations) {
+            if ($groupRegistrations->count() === 1) {
+                $anySent = $this->sendRegistration($groupRegistrations->first(), $checkoutUrl) || $anySent;
+            } else {
+                $anySent = $this->deliverGroupSlice($team, $recipientEmail, $groupRegistrations, $payment, $checkoutUrl) || $anySent;
+            }
+        }
+
+        return $anySent;
+    }
+
+    /** Send a group-style confirmation email containing only the specified subset of registrations. */
+    private function deliverGroupSlice(Team $team, string $recipient, $registrations, ?Payment $payment, ?string $checkoutUrl): bool
+    {
         $paymentDetails = $payment?->payload ?? [];
 
-        $runners = $team->registrations->map(fn (Registration $registration) => [
+        $runners = $registrations->map(fn (Registration $registration) => [
             'reference' => $registration->registration_code,
             'race_number' => $registration->bib_number,
             'name' => trim($registration->first_name . ' ' . $registration->last_name),
@@ -81,14 +108,17 @@ class RegistrationEmailService
             'shirt_size' => $registration->shirt_size,
             'amount' => (float) $registration->amount,
             'event_name' => $registration->race?->event?->translated('title'),
-        ])->all();
-        $qrCodes = $team->registrations
+        ])->values()->all();
+
+        $qrCodes = $registrations
             ->map(fn (Registration $registration) => $this->qrCodeFor($registration))
             ->filter()
             ->values()
             ->all();
 
-        return $this->deliver($team->email, [
+        $firstReg = $registrations->first();
+
+        return $this->deliver($recipient, [
             'locale' => app()->getLocale(),
             'reference' => $team->registration_code,
             'name' => $team->contact_name,
@@ -97,13 +127,13 @@ class RegistrationEmailService
             'distance' => null,
             'kit' => null,
             'shirt_size' => null,
-            'amount' => (float) ($payment?->amount ?? 0),
+            'amount' => (float) $registrations->sum('amount'),
             'discount_amount' => (float) ($paymentDetails['discount_amount'] ?? 0),
             'currency' => $payment?->currency ?? 'EGP',
             'payment_status' => $payment?->status ?? $team->status,
-            'event_name' => $team->registrations->first()?->race?->event?->translated('title'),
-            'confirmation_subject' => $team->registrations->first()?->race?->event?->confirmation_subject,
-            'confirmation_message' => $team->registrations->first()?->race?->event?->confirmation_message,
+            'event_name' => $firstReg?->race?->event?->translated('title'),
+            'confirmation_subject' => $firstReg?->race?->event?->confirmation_subject,
+            'confirmation_message' => $firstReg?->race?->event?->confirmation_message,
             'registered_at' => $team->created_at?->timezone('Africa/Cairo')->format('d M Y, h:i A'),
             'checkout_url' => $checkoutUrl,
             'is_group' => true,

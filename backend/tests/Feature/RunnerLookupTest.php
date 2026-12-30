@@ -118,6 +118,86 @@ class RunnerLookupTest extends TestCase
         $this->assertSame('L', $saved->shirt_size);
     }
 
+    public function test_group_registration_sends_individual_confirmation_email_to_each_runner_email(): void
+    {
+        Mail::fake();
+
+        $event = Event::create([
+            'title' => 'Group Email Split Event',
+            'slug' => 'group-email-split-event',
+            'event_year' => 2027,
+            'is_published' => true,
+            'is_current' => true,
+            'registration_enabled' => true,
+            'free_registration' => true,
+        ]);
+        $race = Race::create([
+            'event_id' => $event->id,
+            'name' => '10K',
+            'slug' => '10k-split',
+            'distance_label' => '10 KM',
+            'is_active' => true,
+        ]);
+        RaceKitPrice::create([
+            'race_id' => $race->id,
+            'kit_type' => 'basic',
+            'label' => 'Basic Kit',
+            'requires_shirt' => false,
+            'price' => 0,
+            'currency' => 'EGP',
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/registrations', [
+            'event' => $event->slug,
+            'terms' => '1',
+            'buyerFirstName' => 'Buyer',
+            'buyerLastName' => 'One',
+            'buyerEmail' => 'buyer@example.com',
+            'buyerPhone' => '01099887766',
+            'runners' => [
+                [
+                    'firstName' => 'Buyer',
+                    'lastName' => 'One',
+                    'email' => 'buyer@example.com',
+                    'phone' => '01099887766',
+                    'birthDate' => '1992-01-01',
+                    'gender' => 'male',
+                    'idNumber' => '29201011234567',
+                    'race' => $race->slug,
+                    'kit' => 'basic',
+                ],
+                [
+                    'firstName' => 'Friend',
+                    'lastName' => 'Two',
+                    'email' => 'friend@example.com',
+                    'phone' => '01012345678',
+                    'birthDate' => '1995-05-05',
+                    'gender' => 'female',
+                    'idNumber' => '29505051234567',
+                    'race' => $race->slug,
+                    'kit' => 'basic',
+                ],
+            ],
+        ])->assertCreated();
+
+        Mail::assertSent(\App\Mail\RegistrationDetailsMail::class, 2);
+
+        Mail::assertSent(\App\Mail\RegistrationDetailsMail::class, function ($mail) {
+            return $mail->hasTo('buyer@example.com')
+                && $mail->details['name'] === 'Buyer One'
+                && count($mail->details['qr_codes']) === 1
+                && $mail->details['is_group'] === false;
+        });
+
+        Mail::assertSent(\App\Mail\RegistrationDetailsMail::class, function ($mail) {
+            return $mail->hasTo('friend@example.com')
+                && $mail->details['name'] === 'Friend Two'
+                && count($mail->details['qr_codes']) === 1
+                && $mail->details['is_group'] === false;
+        });
+    }
+
     public function test_lookup_prevents_enumeration_and_requires_consent_code(): void
     {
         Mail::fake();
